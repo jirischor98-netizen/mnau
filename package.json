@@ -1,0 +1,82 @@
+{
+  "name": "mnau",
+  "productName": "Mňau",
+  "version": "1.0.0",
+  "description": "Roztomilá kočičí plošinovka",
+  "author": "Jiří Schor",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "icon": "electron scripts/make-icon.js",
+    "release:game": "node scripts/release-game.mjs",
+    "dist": "electron-builder --mac --arm64 --x64",
+    "dist:publish": "electron-builder --mac --arm64 --x64 --publish always",
+    "test": "electron scripts/test-updater.js"
+  },
+  "mnau": {
+    "owner": "jirischor98-netizen",
+    "repo": "mnau",
+    "branch": "main",
+    "manifestUrl": "https://raw.githubusercontent.com/jirischor98-netizen/mnau/main/release/manifest.json",
+    "allowedFilePrefix": "https://raw.githubusercontent.com/jirischor98-netizen/mnau/",
+    "releasesUrl": "https://github.com/jirischor98-netizen/mnau/releases/latest"
+  },
+  "build": {
+    "appId": "cz.jirischor.mnau",
+    "productName": "Mňau",
+    "copyright": "© 2026 Jiří Schor",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "game/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.games",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "identity": null,
+      "darkModeSupport": true
+    },
+    "dmg": {
+      "title": "Mňau!",
+      "contents": [
+        {
+          "x": 140,
+          "y": 190,
+          "type": "file"
+        },
+        {
+          "x": 400,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "jirischor98-netizen",
+        "repo": "mnau"
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "^43.4.0",
+    "electron-builder": "^26.15.3"
+  }
+}

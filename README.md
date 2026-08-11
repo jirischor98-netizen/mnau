@@ -1,0 +1,155 @@
+# Mňau! 🐾
+
+Roztomilá kočičí plošinovka jako aplikace pro macOS — s tichými aktualizacemi
+přes internet.
+
+<p align="center"><img src="build/icon.png" width="140" alt="ikona"></p>
+
+---
+
+## Pro hráčku (instalace na Macu)
+
+1. Stáhnout `Mnau-*.dmg` ze stránky
+   [Releases](https://github.com/jirischor98-netizen/mnau/releases/latest)
+   — `arm64` pro Macy s čipem M1/M2/M3/M4, `x64` pro starší s Intelem.
+2. Otevřít stažený soubor a přetáhnout **Mňau!** do složky Aplikace.
+3. **Jen napoprvé:** macOS aplikaci od neznámého vývojáře nespustí.
+   Po prvním pokusu jít do **Nastavení systému → Soukromí a zabezpečení**,
+   sjet dolů a kliknout na **Přesto otevřít**.
+
+Krok 3 se dělá **jednou za život**. Všechny další aktualizace hry (nové úrovně,
+opravy) se stahují samy na pozadí a nic se znovu neinstaluje.
+
+> Proč to varování? Apple chce za podepsání aplikace 99 $ ročně. Bez podpisu
+> je hra úplně stejná, jen si macOS chce nechat potvrdit, že o ni stojíš.
+
+## Ovládání
+
+| akce | klávesa |
+|---|---|
+| chůze | `◀` `▶` nebo `A` `D` |
+| skok | `MEZERNÍK` (nebo `↑` / `W`) |
+| dvojskok | zmáčknout skok ještě jednou ve vzduchu |
+| pauza / menu | `P` nebo `ESC`, nebo tlačítko **☰ Menu** vpravo nahoře |
+| zvuk | `M` |
+| celá obrazovka | `Ctrl` + `⌘` + `F` |
+
+V pauze jsou tlačítka na pokračování, restart úrovně i návrat do hlavního menu.
+V hlavním menu je tlačítko **Zkontrolovat aktualizace** a čísla verzí.
+
+## O co ve hře jde
+
+Kočička sbírá **rybičky** 🐟, **klubíčka** 🧶 (za 5) a **srdíčka** ♥, vyhýbá se
+robotickým vysavačům, včelkám a trnitým keřům — a na konci každé úrovně hledá
+**krabici** 📦, protože co jiného by kočka hledala.
+
+- **Polštářky** jsou checkpointy.
+- Na nepřátele se dá **skočit shora**.
+- Když dojdou srdíčka, hra pokračuje od posledního polštářku. Prohrát nejde.
+
+5 úrovní: zahrada → střechy při západu slunce → tmavý les → obývák → noční cesta
+ke hvězdám.
+
+---
+
+## Pro vývoj
+
+```bash
+npm install        # jednou
+npm start          # spustit aplikaci
+npm test           # testy aktualizačního mechanismu (27 testů)
+npm run icon       # překreslit ikonu z kódu
+npm run dist       # postavit .dmg lokálně do dist/
+```
+
+Hra samotná je **jeden soubor** [`game/index.html`](game/index.html) — čisté
+canvas + JS, žádné knihovny. Jde otevřít i obyčejným dvojklikem v prohlížeči,
+o Electronu nic neví.
+
+### Struktura
+
+```
+game/index.html      hra (obsah, který se aktualizuje)
+game/version.json    verze hry
+src/main.js          Electron: okno, menu, spouštění aktualizací
+src/preload.js       most k aplikaci + bublina s oznámením
+src/updater.js       stahování a ověřování aktualizací
+release/manifest.json  co je aktuálně vydané (generované)
+```
+
+### Jak fungují aktualizace
+
+Tiché výměny .app na macOS potřebují podpis od Apple. Hra je ale jen HTML, takže
+se místo aplikace aktualizuje **její obsah**:
+
+1. Aplikace při startu (a na tlačítko v menu) stáhne
+   [`release/manifest.json`](release/manifest.json) z tohoto repozitáře.
+2. Když je tam vyšší `gameVersion`, stáhne soubory hry do `userData`
+   a **ověří jejich SHA-256** proti manifestu.
+3. Nová verze se aktivuje až celá a najednou; hráčce vyskočí bublina
+   s nabídkou restartu. Postup ve hře zůstává (je v `localStorage`).
+
+Pojistky: soubory se smí stahovat **jen** z tohoto repozitáře, cesty s `..` se
+odmítají, stažená hra musí obsahovat `<canvas>`, a když cokoliv selže, hraje se
+dál stará verze. Vše pokryté v `npm test`.
+
+Přeinstalovat aplikaci je potřeba jen při změně Electronového obalu — to hra
+pozná podle `appVersion` a nabídne odkaz.
+
+### Vydání nové verze hry (běžný případ)
+
+```bash
+# 1. uprav game/index.html
+# 2. zvedni číslo v game/version.json  (1.1.0 → 1.2.0)
+npm run release:game
+git add -A && git commit -m "hra 1.2.0" && git push
+```
+
+Hotovo — při dalším spuštění to hráčka dostane sama. (Skript odmítne pokračovat,
+kdyby se na zvednutí verze zapomnělo.)
+
+### Vydání nové verze aplikace (vzácné)
+
+Jen když se mění `src/` nebo Electron:
+
+```bash
+npm version patch          # zvedne verzi v package.json
+npm run release:game       # promítne appVersion do manifestu
+git add -A && git commit -m "aplikace 1.0.1" && git push
+git push --tags            # tohle spustí build na GitHubu
+```
+
+GitHub Actions postaví `.dmg` pro Apple Silicon i Intel a nahraje je do Releases.
+
+### Co si můžeš přepsat
+
+Nahoře v `game/index.html` je blok `CONFIG` — jméno hry, podtitul, text vzkazu
+na konci a jak často kočka při skoku mňouká.
+
+> ⚠️ **Tenhle repozitář je veřejný** (to je podmínka toho, aby aktualizace
+> fungovaly bez přihlašování). Cokoliv v `CONFIG` je tedy na internetu vidět —
+> jestli má být vzkaz na konci soukromý, nech ho v repozitáři obecný a osobní
+> verzi si drž jen lokálně (nebo repozitář přepni na soukromý a aktualizace
+> hostuj jinde).
+
+### Vlastní úrovně
+
+Níž v souboru je pole `LEVELS`, kde je každá úroveň nakreslená znaky:
+
+```
+#  pevná zem          =  tenká plošinka (dá se proskočit zespodu)
+^  trnitý keř         o  rybička          y  klubíčko       h  srdíčko
+C  polštářek          P  start            X  krabice (cíl)
+R  vysavač            B  včelka
+M  pojízdná plošina (vodorovně)     V  (svisle)
+```
+
+Kratší řádky se doplní mezerami. `P` a `X` musí stát na zemi.
+
+### Snímky obrazovky
+
+```bash
+MNAU_SCREENSHOT=/tmp/snimek.png npm start
+MNAU_SCREENSHOT=/tmp/pauza.png \
+  MNAU_SCREENSHOT_JS='game.state=2; loadLevel(1,false); setTimeout(()=>game.state=6,200)' npm start
+```
