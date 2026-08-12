@@ -25,7 +25,7 @@
   },
   "build": {
     "appId": "cz.jirischor.mnau",
-    "productName": "Mňau",
+    "productName": "Mnau",
     "copyright": "© 2026 Jiří Schor",
     "directories": {
       "output": "dist",
@@ -49,7 +49,10 @@
       ],
       "icon": "build/icon.png",
       "identity": null,
-      "darkModeSupport": true
+      "darkModeSupport": true,
+      "extendInfo": {
+        "CFBundleDisplayName": "Mňau!"
+      }
     },
     "dmg": {
       "title": "Mňau!",
@@ -73,7 +76,8 @@
         "owner": "jirischor98-netizen",
         "repo": "mnau"
       }
-    ]
+    ],
+    "asar": true
   },
   "devDependencies": {
     "electron": "^43.4.0",

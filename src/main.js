@@ -2,9 +2,19 @@
 
 const { app, BrowserWindow, Menu, shell, ipcMain, dialog } = require("electron");
 const path = require("node:path");
+
+/* Pozor na diakritiku:
+   macOS spadne (SIGTRAP) hned při startu, když má spustitelný soubor v názvu
+   háček — proto se aplikace jmenuje "Mnau.app" a hezký název "Mňau!" je jen
+   v Info.plist (CFBundleName / CFBundleDisplayName).
+   Ze stejného důvodu si držíme i složku s daty bez diakritiky a explicitně —
+   musí to být dřív, než se načte updater, který si cestu čte při require. */
+app.setPath("userData", path.join(app.getPath("appData"), "Mnau"));
+
 const { checkForUpdates, resolveActiveGameDir } = require("./updater");
 
 const cfg = require("../package.json").mnau;
+const NAZEV = "Mňau!";
 
 let win = null;
 let activeGame = null;
@@ -22,7 +32,7 @@ function createWindow() {
     minWidth: 640,
     minHeight: 400,
     backgroundColor: "#1d1730",
-    title: "Mňau!",
+    title: NAZEV,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -99,7 +109,7 @@ async function runUpdateCheck({ silent }) {
         "error":      "Aktualizaci se nepodařilo stáhnout.\n\n" + (res.message || "")
       }[res.state] || "Hotovo.";
       dialog.showMessageBox(win, { type: res.state === "up-to-date" ? "info" : "warning",
-        title: "Aktualizace", message: "Mňau!", detail: zprava, buttons: ["OK"] });
+        title: "Aktualizace", message: NAZEV, detail: zprava, buttons: ["OK"] });
     }
   } finally {
     checking = false;
@@ -120,17 +130,17 @@ ipcMain.handle("mnau:info", () => ({
 function buildMenu() {
   const template = [
     {
-      label: app.name,
+      label: NAZEV,
       submenu: [
-        { role: "about", label: "O aplikaci Mňau!" },
+        { role: "about", label: "O aplikaci " + NAZEV },
         { type: "separator" },
         { label: "Zkontrolovat aktualizace…", click: () => runUpdateCheck({ silent: false }) },
         { type: "separator" },
-        { role: "hide", label: "Skrýt Mňau!" },
+        { role: "hide", label: "Skrýt " + NAZEV },
         { role: "hideOthers", label: "Skrýt ostatní" },
         { role: "unhide", label: "Zobrazit vše" },
         { type: "separator" },
-        { role: "quit", label: "Ukončit Mňau!" }
+        { role: "quit", label: "Ukončit " + NAZEV }
       ]
     },
     {
