@@ -13,7 +13,8 @@
     "release:game": "node scripts/release-game.mjs",
     "dist": "electron-builder --mac --arm64 --x64",
     "dist:publish": "electron-builder --mac --arm64 --x64 --publish always",
-    "test": "electron scripts/test-updater.js"
+    "test": "electron scripts/test-updater.js",
+    "test:sound": "electron scripts/test-sound.js"
   },
   "mnau": {
     "owner": "jirischor98-netizen",

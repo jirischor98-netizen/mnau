@@ -165,34 +165,74 @@ const Snd = {
   jump()    { this.tone(420, 760, 0.16, "triangle", 0.32); },
   jump2()   { this.tone(600, 980, 0.16, "triangle", 0.26); },
 
-  /* opravdové „mňau“ — pila přes klouzavý filtr, výška nejdřív nahoru („mňa“),
-     pak dolů („au“), plus lehké vibrato, ať to nezní jako pípátko            */
+  /* Opravdové „mňau“ — formantová syntéza.
+     Kočičí hlas = bzučivý zdroj (hlasivky) protažený rezonancemi tlamy.
+     Právě POHYB těch rezonancí dělá to charakteristické „m-ňa-au“:
+     zavřená huba (tmavé) → otevřená (jasné) → zase se zavírá (tmavne).
+     Jeden filtr na to nestačí, proto tři formanty vedle sebe.        */
   meow(pitch, len, vol) {
     if (!this.ctx || this.muted) return;
-    pitch = pitch || 1; len = len || 0.34; vol = vol || 0.2;
-    const t0 = this.ctx.currentTime;
-    const o  = this.ctx.createOscillator();
-    const f  = this.ctx.createBiquadFilter();
-    const gn = this.ctx.createGain();
-    o.type = "sawtooth";
-    o.frequency.setValueAtTime(420*pitch, t0);
-    o.frequency.linearRampToValueAtTime(760*pitch, t0 + len*0.22);
-    o.frequency.linearRampToValueAtTime(620*pitch, t0 + len*0.55);
-    o.frequency.exponentialRampToValueAtTime(300*pitch, t0 + len);
-    f.type = "lowpass"; f.Q.value = 7;
-    f.frequency.setValueAtTime(2600, t0);
-    f.frequency.exponentialRampToValueAtTime(650, t0 + len);
-    gn.gain.setValueAtTime(0.0001, t0);
-    gn.gain.exponentialRampToValueAtTime(vol, t0 + 0.035);
-    gn.gain.setValueAtTime(vol, t0 + len*0.55);
-    gn.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
-    // vibrato
-    const lfo = this.ctx.createOscillator(), lg = this.ctx.createGain();
-    lfo.frequency.value = 13; lg.gain.value = 14*pitch;
-    lfo.connect(lg); lg.connect(o.frequency);
-    o.connect(f); f.connect(gn); gn.connect(this.master);
-    o.start(t0); lfo.start(t0);
-    o.stop(t0 + len + 0.05); lfo.stop(t0 + len + 0.05);
+    const ctx = this.ctx;
+    pitch = pitch || 1; len = len || 0.45; vol = vol || 0.26;
+    const t0 = ctx.currentTime;
+    const f0 = 460 * pitch;
+
+    // --- hlasivky
+    const osc = ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(f0 * 0.70, t0);
+    osc.frequency.linearRampToValueAtTime(f0 * 1.16, t0 + len * 0.20);
+    osc.frequency.setValueAtTime(f0 * 1.16, t0 + len * 0.40);
+    osc.frequency.linearRampToValueAtTime(f0 * 0.94, t0 + len * 0.68);
+    osc.frequency.exponentialRampToValueAtTime(f0 * 0.52, t0 + len);
+
+    // lehké chvění, ať to nezní jako siréna
+    const vib = ctx.createOscillator(), vibAmt = ctx.createGain();
+    vib.frequency.setValueAtTime(15 + Math.random() * 5, t0);
+    vibAmt.gain.setValueAtTime(f0 * 0.03, t0);
+    vib.connect(vibAmt); vibAmt.connect(osc.frequency);
+
+    // --- formanty (rezonance tlamy), každý se v čase posouvá
+    const mix = ctx.createGain();
+    const FORMANTY = [
+      { od: 430,  vrchol: 900,  konec: 620,  q: 8,  hlasitost: 1.00 },
+      { od: 900,  vrchol: 2150, konec: 950,  q: 10, hlasitost: 0.62 },
+      { od: 2600, vrchol: 3000, konec: 2400, q: 12, hlasitost: 0.22 }
+    ];
+    for (const F of FORMANTY) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass"; bp.Q.value = F.q;
+      bp.frequency.setValueAtTime(F.od * pitch, t0);
+      bp.frequency.linearRampToValueAtTime(F.vrchol * pitch, t0 + len * 0.30);
+      bp.frequency.exponentialRampToValueAtTime(F.konec * pitch, t0 + len);
+      const gn = ctx.createGain(); gn.gain.value = F.hlasitost;
+      osc.connect(bp); bp.connect(gn); gn.connect(mix);
+    }
+
+    // --- huba se otevírá a zavírá
+    const usta = ctx.createBiquadFilter();
+    usta.type = "lowpass";
+    usta.frequency.setValueAtTime(430, t0);                       // „m“ přes zavřenou tlamu
+    usta.frequency.linearRampToValueAtTime(4600, t0 + len * 0.26);
+    usta.frequency.setValueAtTime(4600, t0 + len * 0.62);
+    usta.frequency.linearRampToValueAtTime(1300, t0 + len);       // „u“ na konci
+
+    // --- obálka hlasitosti
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.exponentialRampToValueAtTime(vol * 0.4, t0 + 0.035);
+    env.gain.exponentialRampToValueAtTime(vol, t0 + len * 0.30);
+    env.gain.setValueAtTime(vol, t0 + len * 0.58);
+    env.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+
+    // pásmové filtry seberou většinu energie — bez dorovnání by kočku nebylo slyšet
+    const dorovnani = ctx.createGain();
+    dorovnani.gain.value = 5.2;
+
+    mix.connect(usta); usta.connect(env); env.connect(dorovnani);
+    dorovnani.connect(this.master);
+    osc.start(t0); vib.start(t0);
+    osc.stop(t0 + len + 0.05); vib.stop(t0 + len + 0.05);
   },
   coin()    { this.tone(880, 880, 0.07, "square", 0.22); this.tone(1320,1320,0.10,"square",0.20,0.06); },
   yarn()    { this.tone(660,660,0.08,"square",0.22); this.tone(880,880,0.08,"square",0.22,0.07); this.tone(1320,1320,0.16,"square",0.22,0.14); },
@@ -349,10 +389,14 @@ function clearPressed() { for (const k in pressed) delete pressed[k]; clickedId 
 
 /* ============================ kočičí kabátky ============================= */
 const VARIANTS = [
-  { name:"Zrzka",  fur:"#f2a25c", dark:"#d9813c", belly:"#ffe6cd", stripes:true,  ear:"#ffb3c6" },
-  { name:"Mourek", fur:"#93a1b8", dark:"#6d7b95", belly:"#e6edf7", stripes:true,  ear:"#ffb3c6" },
-  { name:"Bílá",   fur:"#fdf3ec", dark:"#e6d3c4", belly:"#ffffff", stripes:false, ear:"#ffbccb" },
-  { name:"Černá",  fur:"#57506e", dark:"#3f3954", belly:"#7a7196", stripes:false, ear:"#ff9fb5" }
+  { name:"Zrzka",  fur:"#f2a25c", light:"#ffc188", dark:"#d9813c", belly:"#ffe6cd",
+    stripes:true,  ear:"#ffb3c6", eye:"#7dc242", eyeDark:"#4e8f24" },
+  { name:"Mourek", fur:"#93a1b8", light:"#b9c5d8", dark:"#6d7b95", belly:"#e6edf7",
+    stripes:true,  ear:"#ffb3c6", eye:"#ffc94d", eyeDark:"#d99a1e" },
+  { name:"Bílá",   fur:"#fdf3ec", light:"#ffffff", dark:"#e6d3c4", belly:"#ffffff",
+    stripes:false, ear:"#ffbccb", eye:"#6fc9e8", eyeDark:"#3d9ec0" },
+  { name:"Černá",  fur:"#57506e", light:"#6f6789", dark:"#3f3954", belly:"#7a7196",
+    stripes:false, ear:"#ff9fb5", eye:"#8ee06a", eyeDark:"#4f9c39" }
 ];
 let variantIdx = 0;
 try { const v = localStorage.getItem("mnau_variant"); if (v !== null) variantIdx = clamp(+v,0,VARIANTS.length-1); } catch(e){}
@@ -675,6 +719,36 @@ function drawParticles(cam) {
 }
 
 /* ============================= kreslení kočky =========================== */
+/** Drobné chlupy podél oblouku — dělají srst na siluetě. */
+function furArc(cx, cy, rx, ry, a0, a1, n, len, color, seed) {
+  g.fillStyle = color;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (a1 - a0) * (i + 0.5) / n;
+    const x = cx + Math.cos(a)*rx, y = cy + Math.sin(a)*ry;
+    const nx = Math.cos(a), ny = Math.sin(a);
+    const l = len * (0.65 + 0.7 * (((i*37 + (seed||0)*13) % 11) / 11));
+    g.beginPath();
+    g.moveTo(x - ny*1.7, y + nx*1.7);
+    g.lineTo(x + nx*l,   y + ny*l);
+    g.lineTo(x + ny*1.7, y - nx*1.7);
+    g.closePath(); g.fill();
+  }
+}
+
+/** Pár chloupků jako čárky — jemná struktura uvnitř plochy. */
+function furStrokes(x, y, w, h, n, color, angle, seed) {
+  g.strokeStyle = color; g.lineWidth = 1; g.lineCap = "round";
+  for (let i = 0; i < n; i++) {
+    const k = ((i*61 + (seed||0)*29) % 97) / 97;
+    const j = ((i*37 + (seed||0)*17) % 89) / 89;
+    const sx = x + (k - .5) * w, sy = y + (j - .5) * h;
+    g.beginPath();
+    g.moveTo(sx, sy);
+    g.lineTo(sx + Math.cos(angle)*3.2, sy + Math.sin(angle)*3.2);
+    g.stroke();
+  }
+}
+
 function drawCat(px, py, facing, opts) {
   const V = VARIANTS[variantIdx];
   const o = opts || {};
@@ -682,13 +756,12 @@ function drawCat(px, py, facing, opts) {
   const run = o.run || 0;          // 0..1 jak rychle běží
   const air = o.air || 0;          // -1 padá, 1 letí nahoru, 0 na zemi
   const sq  = o.squash || 1;
-  const sit = o.sit || false;
 
   g.save();
   g.translate(px, py);
   g.scale(facing * sq, 1/sq * (o.stretch || 1));
 
-  const bob = sit ? 0 : Math.sin(t*3) * 1.2;
+  const bob = Math.sin(t*3) * 1.2;
   const legPhase = t * 14 * (0.4 + run);
 
   // ---- stín
@@ -697,48 +770,93 @@ function drawCat(px, py, facing, opts) {
   g.beginPath(); g.ellipse(0, 1, 17, 5, 0, 0, 7); g.fill();
   g.globalAlpha = 1;
 
-  // ---- ocas
-  const wag = Math.sin(t*4) * 0.35 + (air !== 0 ? 0.4 : 0);
-  g.strokeStyle = V.fur;
-  g.lineCap = "round";
-  g.lineWidth = 8;
-  g.beginPath();
-  g.moveTo(-11, -13);
-  g.quadraticCurveTo(-26 - run*4, -18 + wag*10, -22 + Math.sin(t*4)*4, -36 + wag*8);
-  g.stroke();
-  g.strokeStyle = V.dark;
-  g.lineWidth = 8;
-  if (V.stripes) {
-    g.beginPath(); g.moveTo(-19,-16); g.lineTo(-21,-19); g.stroke();
-    g.beginPath(); g.moveTo(-24,-27); g.lineTo(-24,-30); g.stroke();
+  // ---- ocas: kuželovitý, s pruhy a chlupatou špičkou
+  {
+    const wag = Math.sin(t*4) * 0.35 + (air !== 0 ? 0.4 : 0);
+    // delší, ladnější oblouk se zúžením ke špičce
+    const p0 = { x: -10, y: -14 };
+    const p1 = { x: -30 - run*5, y: -22 + wag*11 };
+    const p2 = { x: -19 + Math.sin(t*4)*5, y: -44 + wag*9 };
+    const at = u => ({
+      x: (1-u)*(1-u)*p0.x + 2*(1-u)*u*p1.x + u*u*p2.x,
+      y: (1-u)*(1-u)*p0.y + 2*(1-u)*u*p1.y + u*u*p2.y
+    });
+    g.lineCap = "round";
+    const N = 14;
+    for (let i = 0; i < N; i++) {
+      const u = i/N, a = at(u), b = at((i+1)/N);
+      g.strokeStyle = (V.stripes && i % 4 === 1) ? V.dark : V.fur;
+      g.lineWidth = 9.2 * (1 - u*0.55);           // od kořene ke špičce se zužuje
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    }
+    // světlá chlupatá špička — jen pár chloupků ven, žádná hvězdice
+    const tip = at(1), pre = at(0.86);
+    const ang = Math.atan2(tip.y - pre.y, tip.x - pre.x);
+    g.strokeStyle = V.belly; g.lineWidth = 4.2;
+    g.beginPath(); g.moveTo(pre.x, pre.y); g.lineTo(tip.x, tip.y); g.stroke();
+    g.lineWidth = 1.3;
+    for (let i = -1; i <= 1; i++) {
+      const a2 = ang + i * 0.5;
+      g.beginPath();
+      g.moveTo(tip.x, tip.y);
+      g.lineTo(tip.x + Math.cos(a2)*3.4, tip.y + Math.sin(a2)*3.4);
+      g.stroke();
+    }
   }
-  // špička ocasu
-  g.fillStyle = V.belly;
-  g.beginPath(); g.arc(-22 + Math.sin(t*4)*4, -36 + wag*8, 4.2, 0, 7); g.fill();
 
   // ---- zadní nohy
   const l1 = air !== 0 ? (air > 0 ? -4 : 3) : Math.sin(legPhase) * 5 * (0.3 + run);
   const l2 = air !== 0 ? (air > 0 ? -2 : 4) : Math.sin(legPhase + Math.PI) * 5 * (0.3 + run);
   g.fillStyle = V.dark;
-  roundRect(-13 + l1*0.6, -10, 9, 10 + (air>0?-3:0), 4); g.fill();
+  roundRect(-13 + l1*0.6, -10, 9, 10 + (air > 0 ? -3 : 0), 4); g.fill();
   g.fillStyle = V.fur;
-  roundRect(5 + l2*0.6, -10, 9, 10 + (air>0?-3:0), 4); g.fill();
+  roundRect(5 + l2*0.6, -10, 9, 10 + (air > 0 ? -3 : 0), 4); g.fill();
 
   // ---- tělo
-  g.fillStyle = V.fur;
-  g.beginPath(); g.ellipse(-1, -18 + bob, 16, 13.5, -0.06, 0, 7); g.fill();
+  const by = -18 + bob;
+  // srst na siluetě zad a zadku
+  furArc(-1, by, 16, 13.5, Math.PI*0.75, Math.PI*1.85, 13, 3.2, V.fur, 1);
+  // objem přes svislý přechod
+  const bodyGrad = g.createLinearGradient(0, by - 14, 0, by + 13);
+  bodyGrad.addColorStop(0, V.light);
+  bodyGrad.addColorStop(0.55, V.fur);
+  bodyGrad.addColorStop(1, V.dark);
+  g.fillStyle = bodyGrad;
+  g.beginPath(); g.ellipse(-1, by, 16, 13.5, -0.06, 0, 7); g.fill();
+  // bříško
   g.fillStyle = V.belly;
-  g.beginPath(); g.ellipse(1, -14 + bob, 10, 8.5, -0.06, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(1.5, by + 4.5, 10, 8.2, -0.06, 0, 7); g.fill();
+  g.globalAlpha = 0.5;
+  furArc(1.5, by + 4.5, 10, 8.2, Math.PI*1.15, Math.PI*1.85, 7, 2.2, V.belly, 5);
+  g.globalAlpha = 1;
+  // pruhy
   if (V.stripes) {
     g.strokeStyle = V.dark; g.lineWidth = 3; g.lineCap = "round";
-    g.beginPath(); g.moveTo(-9,-27+bob); g.lineTo(-11,-22+bob); g.stroke();
-    g.beginPath(); g.moveTo(-3,-29+bob); g.lineTo(-5,-24+bob); g.stroke();
+    g.beginPath(); g.moveTo(-9, by-9);  g.lineTo(-12, by-3); g.stroke();
+    g.beginPath(); g.moveTo(-3, by-11); g.lineTo(-6, by-5);  g.stroke();
+    g.lineWidth = 2;
+    g.beginPath(); g.moveTo(-14, by-3); g.lineTo(-16, by+1); g.stroke();
+  }
+  // jemná struktura srsti
+  g.globalAlpha = 0.16;
+  furStrokes(-4, by - 4, 20, 16, 14, V.dark, -0.9, 2);
+  g.globalAlpha = 1;
+
+  // ---- přední tlapky s prstíky
+  for (const [lx, off] of [[6 - l1*0.5, 0], [-2 - l2*0.5, 1]]) {
+    g.fillStyle = V.belly;
+    roundRect(lx, -8, 8, 8, 4); g.fill();
+    g.strokeStyle = "rgba(120,95,110,.35)"; g.lineWidth = 0.9;
+    g.beginPath();
+    g.moveTo(lx + 2.7, -3.4); g.lineTo(lx + 2.7, -0.6);
+    g.moveTo(lx + 5.3, -3.4); g.lineTo(lx + 5.3, -0.6);
+    g.stroke();
   }
 
-  // ---- přední tlapky
+  // ---- náprsenka (límec ze srsti)
   g.fillStyle = V.belly;
-  roundRect(6 - l1*0.5, -8, 8, 8, 4); g.fill();
-  roundRect(-2 - l2*0.5, -8, 8, 8, 4); g.fill();
+  g.beginPath(); g.ellipse(7, by + 2, 7.5, 5.5, 0.2, 0, 7); g.fill();
+  furArc(7, by + 2, 7.5, 5.5, -Math.PI*0.15, Math.PI*0.9, 8, 2.6, V.belly, 7);
 
   // ---- hlava
   const hx = 7, hy = -33 + bob + (air > 0 ? -1 : 0);
@@ -748,57 +866,104 @@ function drawCat(px, py, facing, opts) {
 
   // uši
   g.fillStyle = V.fur;
-  g.beginPath(); g.moveTo(-11,-6); g.lineTo(-14,-20); g.lineTo(-2,-11); g.closePath(); g.fill();
-  g.beginPath(); g.moveTo(9,-8);  g.lineTo(13,-21);  g.lineTo(1,-12);  g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(-11,-6); g.lineTo(-14.5,-21); g.lineTo(-2,-11); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(9,-8);   g.lineTo(13.5,-22);  g.lineTo(1,-12);  g.closePath(); g.fill();
   g.fillStyle = V.ear;
-  g.beginPath(); g.moveTo(-10,-8); g.lineTo(-12,-16); g.lineTo(-4,-11); g.closePath(); g.fill();
-  g.beginPath(); g.moveTo(8,-10);  g.lineTo(11,-17);  g.lineTo(3,-12);  g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(-10,-8); g.lineTo(-12.4,-17); g.lineTo(-4,-11); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(8,-10);  g.lineTo(11.4,-18);  g.lineTo(3,-12);  g.closePath(); g.fill();
+  // chloupky v uších
+  g.strokeStyle = V.belly; g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(-9,-9);  g.lineTo(-11.6,-15);
+  g.moveTo(-7.6,-9.6); g.lineTo(-9.4,-14);
+  g.moveTo(7.4,-11); g.lineTo(10.4,-16);
+  g.moveTo(6,-11.4); g.lineTo(8.2,-15);
+  g.stroke();
 
   // lebka
-  g.fillStyle = V.fur;
+  furArc(0, 0, 13, 11.5, Math.PI*0.62, Math.PI*1.42, 9, 2.8, V.fur, 4);
+  const headGrad = g.createLinearGradient(0, -11, 0, 11);
+  headGrad.addColorStop(0, V.light);
+  headGrad.addColorStop(0.6, V.fur);
+  headGrad.addColorStop(1, V.dark);
+  g.fillStyle = headGrad;
   g.beginPath(); g.ellipse(0, 0, 13, 11.5, 0, 0, 7); g.fill();
+  // pruhy na čele
   if (V.stripes) {
-    g.strokeStyle = V.dark; g.lineWidth = 2.4;
-    g.beginPath(); g.moveTo(-2,-10); g.lineTo(-3,-6); g.stroke();
-    g.beginPath(); g.moveTo(2,-10.5); g.lineTo(2,-6.5); g.stroke();
+    g.strokeStyle = V.dark; g.lineWidth = 2.3; g.lineCap = "round";
+    g.beginPath(); g.moveTo(-2.4,-10.4); g.lineTo(-3.4,-5.6); g.stroke();
+    g.beginPath(); g.moveTo(1.8,-10.8);  g.lineTo(1.8,-6);    g.stroke();
+    g.lineWidth = 1.8;
+    g.beginPath(); g.moveTo(-7,-8.4); g.lineTo(-9,-5.2); g.stroke();
+    g.beginPath(); g.moveTo(6.6,-9);  g.lineTo(8.6,-6);  g.stroke();
   }
+  // tvářičky ze srsti po stranách
+  furArc(0, 2, 12.6, 10.4, Math.PI*0.82, Math.PI*1.18, 5, 3.2, V.fur, 6);
+  furArc(0, 2, 12.6, 10.4, -Math.PI*0.18, Math.PI*0.18, 5, 3.2, V.fur, 8);
+
   // tlamička
   g.fillStyle = V.belly;
-  g.beginPath(); g.ellipse(3.5, 3.5, 7.5, 5.5, 0, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(3.5, 3.6, 7.6, 5.6, 0, 0, 7); g.fill();
+  g.globalAlpha = 0.45;
+  furArc(3.5, 3.6, 7.6, 5.6, Math.PI*0.15, Math.PI*0.85, 6, 2, V.belly, 9);
+  g.globalAlpha = 1;
 
-  // oči
+  // ---- oči: duhovka se svislou zorničkou
   const blinking = o.blink;
-  g.fillStyle = "#2c2438";
   if (blinking) {
-    g.lineWidth = 2; g.strokeStyle = "#2c2438"; g.lineCap = "round";
-    g.beginPath(); g.moveTo(-6,0); g.quadraticCurveTo(-3.5,2.4,-1,0); g.stroke();
-    g.beginPath(); g.moveTo(5,0);  g.quadraticCurveTo(7.5,2.4,10,0);  g.stroke();
+    g.strokeStyle = "#2c2438"; g.lineWidth = 2; g.lineCap = "round";
+    g.beginPath(); g.moveTo(-6.4,0); g.quadraticCurveTo(-3.6,2.6,-0.8,0); g.stroke();
+    g.beginPath(); g.moveTo(4.8,0);  g.quadraticCurveTo(7.6,2.6,10.4,0);  g.stroke();
   } else {
-    g.beginPath(); g.ellipse(-3.6, 0.2, 2.9, 3.6, 0, 0, 7); g.fill();
-    g.beginPath(); g.ellipse(7.4, 0.2, 2.9, 3.6, 0, 0, 7); g.fill();
-    g.fillStyle = "#fff";
-    g.beginPath(); g.arc(-2.7, -1.1, 1.15, 0, 7); g.fill();
-    g.beginPath(); g.arc(8.3, -1.1, 1.15, 0, 7); g.fill();
+    for (const ex of [-3.6, 7.4]) {
+      // bělmo / duhovka
+      const irisGrad = g.createRadialGradient(ex, -1.2, 0.5, ex, 0.2, 4.2);
+      irisGrad.addColorStop(0, V.eye);
+      irisGrad.addColorStop(1, V.eyeDark);
+      g.fillStyle = irisGrad;
+      g.beginPath(); g.ellipse(ex, 0.2, 3.3, 4.0, 0, 0, 7); g.fill();
+      // svislá zornička
+      g.fillStyle = "#241d30";
+      const p = 1 - run*0.45;                       // při běhu se stáhne
+      g.beginPath(); g.ellipse(ex, 0.2, 1.15*p, 3.5, 0, 0, 7); g.fill();
+      // odlesky
+      g.fillStyle = "rgba(255,255,255,.92)";
+      g.beginPath(); g.arc(ex + 1.2, -1.6, 1.15, 0, 7); g.fill();
+      g.fillStyle = "rgba(255,255,255,.5)";
+      g.beginPath(); g.arc(ex - 1.3, 1.6, 0.6, 0, 7); g.fill();
+      // horní víčko
+      g.strokeStyle = "rgba(60,48,74,.5)"; g.lineWidth = 1.1;
+      g.beginPath(); g.ellipse(ex, 0.2, 3.3, 4.0, 0, Math.PI*1.06, Math.PI*1.94); g.stroke();
+    }
   }
-  // nosík + pusa
+
+  // ---- nos, pusa, vousky
   g.fillStyle = "#ff8fa8";
-  g.beginPath(); g.moveTo(3.4,3.2); g.lineTo(6.2,3.2); g.lineTo(4.8,5.1); g.closePath(); g.fill();
+  g.beginPath();
+  g.moveTo(3.2, 3.0); g.lineTo(6.4, 3.0); g.lineTo(4.8, 5.2);
+  g.closePath(); g.fill();
+  g.fillStyle = "rgba(255,255,255,.45)";
+  g.beginPath(); g.ellipse(4.2, 3.5, 0.9, 0.5, 0, 0, 7); g.fill();
+
   g.strokeStyle = "#3b3149"; g.lineWidth = 1.2; g.lineCap = "round";
   g.beginPath();
-  g.moveTo(4.8,5.2); g.quadraticCurveTo(3.0,7.2,1.4,5.6);
-  g.moveTo(4.8,5.2); g.quadraticCurveTo(6.6,7.2,8.2,5.6);
+  g.moveTo(4.8,5.3); g.lineTo(4.8,6.1);
+  g.moveTo(4.8,6.1); g.quadraticCurveTo(3.0,7.8,1.3,6.0);
+  g.moveTo(4.8,6.1); g.quadraticCurveTo(6.6,7.8,8.3,6.0);
   g.stroke();
-  // tvářičky
+
   g.fillStyle = "rgba(255,140,170,.42)";
-  g.beginPath(); g.ellipse(-7.5, 4, 3.4, 2.3, 0, 0, 7); g.fill();
-  g.beginPath(); g.ellipse(11.5, 4, 3.4, 2.3, 0, 0, 7); g.fill();
-  // vousky
-  g.strokeStyle = "rgba(60,50,75,.55)"; g.lineWidth = 1;
+  g.beginPath(); g.ellipse(-7.6, 4.2, 3.5, 2.3, 0, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(11.6, 4.2, 3.5, 2.3, 0, 0, 7); g.fill();
+
+  g.strokeStyle = "rgba(60,50,75,.5)"; g.lineWidth = 0.9;
   g.beginPath();
-  g.moveTo(-4,4);  g.lineTo(-13,2.5);
-  g.moveTo(-4,5.6); g.lineTo(-13,6.2);
-  g.moveTo(12,4);  g.lineTo(20,2.5);
-  g.moveTo(12,5.6); g.lineTo(20,6.4);
+  g.moveTo(-4,3.6);  g.quadraticCurveTo(-9,2.6,-13.5,1.6);
+  g.moveTo(-4,5.2);  g.quadraticCurveTo(-9,5.6,-13.5,6.6);
+  g.moveTo(-4,6.4);  g.quadraticCurveTo(-8.5,7.6,-12,9.2);
+  g.moveTo(12,3.6);  g.quadraticCurveTo(16.5,2.6,20.5,1.6);
+  g.moveTo(12,5.2);  g.quadraticCurveTo(16.5,5.6,20.5,6.8);
+  g.moveTo(12,6.4);  g.quadraticCurveTo(16,7.6,19,9.4);
   g.stroke();
   g.restore();
 
@@ -1081,9 +1246,18 @@ function drawBackground(cam, theme, t) {
 }
 
 /* ============================== dlaždice ================================ */
+
+/** Stálý "náhodný" údaj pro dlaždici — aby textura při rolování neblikala. */
+function tileHash(cx, cy) {
+  let h = (cx * 73856093) ^ (cy * 19349663);
+  h = (h ^ (h >>> 13)) >>> 0;
+  return n => ((h >>> (n * 3)) & 31) / 31;
+}
+
 function drawTiles(cam) {
   const L = game.lvl;
   const col = GROUND[L.theme] || GROUND.day;
+  const venku = L.theme === "day" || L.theme === "forest";
   const x0 = Math.max(0, Math.floor(cam.x / TILE) - 1);
   const x1 = Math.min(L.w - 1, Math.floor((cam.x + VW) / TILE) + 1);
   const y0 = Math.max(0, Math.floor(cam.y / TILE) - 1);
@@ -1094,40 +1268,149 @@ function drawTiles(cam) {
       const c = L.grid[cy][cx];
       if (c === " ") continue;
       const x = cx*TILE - cam.x, y = cy*TILE - cam.y;
+      const r = tileHash(cx, cy);
 
       if (c === "#") {
-        const openTop = !isSolid(tileAt(cx, cy-1));
+        const openTop   = !isSolid(tileAt(cx, cy-1));
+        const openLeft  = !isSolid(tileAt(cx-1, cy));
+        const openRight = !isSolid(tileAt(cx+1, cy));
+
+        // hlína ve vrstvách
         g.fillStyle = col.body;
         g.fillRect(x, y, TILE+1, TILE+1);
+        // nepravidelné tmavší skvrny (rovné pruhy vypadaly jako prkna)
         g.fillStyle = col.body2;
-        g.fillRect(x, y + TILE - 6, TILE+1, 6);
+        g.globalAlpha = 0.4;
+        for (let i = 0; i < 3; i++) {
+          g.beginPath();
+          g.ellipse(x + 4 + r(i)*34, y + 6 + r(i+2)*30,
+                    7 + r(i+1)*9, 3 + r(i+4)*3, (r(i+3)-0.5)*1.2, 0, 7);
+          g.fill();
+        }
+        g.globalAlpha = 1;
+
+        // kamínky a kořínky
+        for (let i = 0; i < 2; i++) {
+          if (r(i+1) > 0.55) {
+            g.fillStyle = "rgba(0,0,0,.13)";
+            g.beginPath();
+            g.ellipse(x + 5 + r(i)*30, y + 12 + r(i+2)*24, 2.4 + r(i+4)*1.6, 1.8 + r(i+5)*1.2, r(i)*3, 0, 7);
+            g.fill();
+          }
+        }
+        if (r(6) > 0.72) {
+          g.strokeStyle = "rgba(255,255,255,.07)"; g.lineWidth = 1.4;
+          g.beginPath();
+          const rx = x + 6 + r(7)*26, ry = y + 14 + r(2)*18;
+          g.moveTo(rx, ry); g.quadraticCurveTo(rx + 7, ry + 5, rx + 13, ry + 3);
+          g.stroke();
+        }
+
+        // boční hrany kvůli hloubce
+        if (openLeft)  { g.fillStyle = "rgba(0,0,0,.14)"; g.fillRect(x, y, 3, TILE+1); }
+        if (openRight) { g.fillStyle = "rgba(0,0,0,.14)"; g.fillRect(x+TILE-2, y, 3, TILE+1); }
+        // stín jen v řádku těsně pod drnem — jinak by z toho byly pruhy jako prkna
+        if (!openTop && !isSolid(tileAt(cx, cy-2))) {
+          const stin = g.createLinearGradient(0, y, 0, y + 10);
+          stin.addColorStop(0, "rgba(0,0,0,.18)");
+          stin.addColorStop(1, "rgba(0,0,0,0)");
+          g.fillStyle = stin;
+          g.fillRect(x, y, TILE+1, 10);
+        }
+
         if (openTop) {
+          // drn
           g.fillStyle = col.top;
           g.fillRect(x, y, TILE+1, 13);
           g.fillStyle = col.top2;
           g.fillRect(x, y + 11, TILE+1, 4);
-          if (L.theme === "day" || L.theme === "forest") {
-            g.fillStyle = col.top;
-            for (let i = 0; i < 3; i++) {
-              const gx = x + 6 + i*12;
-              g.beginPath();
-              g.moveTo(gx, y+2); g.lineTo(gx+4, y-6); g.lineTo(gx+8, y+2);
-              g.closePath(); g.fill();
+          const drnGrad = g.createLinearGradient(0, y, 0, y + 13);
+          drnGrad.addColorStop(0, "rgba(255,255,255,.22)");
+          drnGrad.addColorStop(1, "rgba(255,255,255,0)");
+          g.fillStyle = drnGrad;
+          g.fillRect(x, y, TILE+1, 13);
+
+          if (venku) {
+            // stébla trávy různé výšky
+            g.lineCap = "round";
+            for (let vrstva = 0; vrstva < 2; vrstva++) {
+              g.strokeStyle = vrstva ? col.top : col.top2;
+              for (let i = 0; i < 4; i++) {
+                const k  = i + vrstva*4;
+                const gx = x + 2 + r(k)*36;
+                const h  = (vrstva ? 4 : 6) + r(k+1)*7;
+                const na = (r(k+2) - 0.5) * 7;
+                g.lineWidth = 1.4 + r(k+3)*1.1;
+                g.beginPath();
+                g.moveTo(gx, y + 4);
+                g.quadraticCurveTo(gx + na*0.3, y - h*0.55, gx + na, y - h);
+                g.stroke();
+              }
             }
+            // občas kytička
+            if (r(9) > 0.86) {
+              const fx = x + 10 + r(3)*20, fy = y - 7 - r(4)*4;
+              g.strokeStyle = col.top2; g.lineWidth = 1.2;
+              g.beginPath(); g.moveTo(fx, y+1); g.lineTo(fx, fy); g.stroke();
+              const barva = r(5) > 0.5 ? "#fff1a8" : "#ffc2d6";
+              g.fillStyle = barva;
+              for (let k = 0; k < 5; k++) {
+                const a = k/5 * Math.PI*2;
+                g.beginPath(); g.arc(fx + Math.cos(a)*2.6, fy + Math.sin(a)*2.6, 1.8, 0, 7); g.fill();
+              }
+              g.fillStyle = "#ffdf6e";
+              g.beginPath(); g.arc(fx, fy, 1.5, 0, 7); g.fill();
+            }
+          } else if (L.theme === "room") {
+            // parketové spáry
+            g.strokeStyle = "rgba(90,60,30,.28)"; g.lineWidth = 1;
+            g.beginPath(); g.moveTo(x + 2, y + 6); g.lineTo(x + TILE - 2, y + 6); g.stroke();
+          } else {
+            // taška / dlaždice na střeše
+            g.strokeStyle = "rgba(0,0,0,.16)"; g.lineWidth = 1;
+            g.beginPath(); g.moveTo(x + TILE/2, y); g.lineTo(x + TILE/2, y + 13); g.stroke();
           }
         }
-        // kamínky
-        if (((cx*7 + cy*13) % 5) === 0) {
-          g.fillStyle = "rgba(0,0,0,.10)";
-          g.beginPath(); g.arc(x + 12 + (cx%3)*7, y + 24 + (cy%2)*8, 3.6, 0, 7); g.fill();
-        }
+
       } else if (c === "=") {
         g.fillStyle = "rgba(0,0,0,.16)";
         roundRect(x+2, y+6, TILE-2, 12, 5); g.fill();
-        g.fillStyle = L.theme === "room" ? "#c98f57" : col.top;
-        roundRect(x, y+1, TILE, 13, 5); g.fill();
-        g.fillStyle = "rgba(255,255,255,.35)";
-        roundRect(x+3, y+3, TILE-6, 4, 2); g.fill();
+
+        if (L.theme === "room") {
+          // dřevěná polička s letokruhy
+          g.fillStyle = "#c98f57";
+          roundRect(x, y+1, TILE, 13, 4); g.fill();
+          g.strokeStyle = "rgba(120,80,40,.35)"; g.lineWidth = 1;
+          for (let i = 0; i < 2; i++) {
+            const yy = y + 4 + i*4;
+            g.beginPath();
+            g.moveTo(x + 2, yy);
+            g.quadraticCurveTo(x + TILE*0.5, yy + (r(i) - 0.5) * 2.5, x + TILE - 2, yy);
+            g.stroke();
+          }
+          g.fillStyle = "rgba(255,255,255,.28)";
+          roundRect(x+3, y+2.5, TILE-6, 3, 1.5); g.fill();
+        } else {
+          g.fillStyle = col.top;
+          roundRect(x, y+1, TILE, 13, 5); g.fill();
+          g.fillStyle = "rgba(255,255,255,.32)";
+          roundRect(x+3, y+3, TILE-6, 3.5, 2); g.fill();
+          if (venku) {
+            // travička na okraji plošinky
+            g.fillStyle = col.top2;
+            for (let i = 0; i < 3; i++) {
+              const gx = x + 6 + i*13 + r(i)*3;
+              const h = 3 + r(i+2)*4;
+              g.beginPath();
+              g.moveTo(gx - 1.6, y + 2);
+              g.quadraticCurveTo(gx, y - h, gx + 1.6, y + 2);
+              g.closePath(); g.fill();
+            }
+          }
+          g.fillStyle = "rgba(0,0,0,.12)";
+          roundRect(x, y+11, TILE, 3, 1.5); g.fill();
+        }
+
       } else if (c === "^") {
         // trnitý keřík — musí zřetelně trčet NAD terén, ať je vidět, že píchá
         g.fillStyle = col.body;
@@ -1153,6 +1436,8 @@ function drawTiles(cam) {
         g.fillStyle = "#e0567f";
         g.beginPath(); g.arc(x+11, y+13, 3, 0, 7); g.fill();
         g.beginPath(); g.arc(x+29, y+18, 2.6, 0, 7); g.fill();
+        g.fillStyle = "rgba(255,255,255,.5)";
+        g.beginPath(); g.arc(x+10, y+12, 1, 0, 7); g.fill();
       }
     }
   }
@@ -1224,7 +1509,7 @@ function updatePlay(dt) {
       puff(player.x, player.y, 6, "#ffffff", 90, 120);
       Snd.jump();
       // mňouknutí při odrazu — pokaždé trošku jiné, ať to nezní stejně
-      if (Math.random() < CONFIG.mnoukaniPriSkoku) Snd.meow(rnd(0.92, 1.12), rnd(0.3, 0.38));
+      if (Math.random() < CONFIG.mnoukaniPriSkoku) Snd.meow(rnd(0.92, 1.12), rnd(0.3, 0.38), 0.19);
     } else if (player.jumps === 1) {
       player.vy = -P.JUMP2; player.jumps = 2; player.buffer = 0;
       player.squash = 0.85;
@@ -1234,7 +1519,7 @@ function updatePlay(dt) {
       }
       Snd.jump2();
       // u dvojskoku krátké vysoké „mrň!“
-      if (CONFIG.mnoukaniPriSkoku > 0) Snd.meow(rnd(1.35, 1.55), 0.2, 0.16);
+      if (CONFIG.mnoukaniPriSkoku > 0) Snd.meow(rnd(1.35, 1.55), 0.2, 0.13);
     }
   }
   if (!K.jumpHeld() && player.vy < -240) player.vy *= 0.55;

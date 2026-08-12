@@ -58,6 +58,7 @@ ke hvězdám.
 npm install        # jednou
 npm start          # spustit aplikaci
 npm test           # testy aktualizačního mechanismu (27 testů)
+npm run test:sound # změří mňouknutí (spektrum musí udělat oblouk)
 npm run icon       # překreslit ikonu z kódu
 npm run dist       # postavit .dmg lokálně do dist/
 ```
