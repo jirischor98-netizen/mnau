@@ -81,6 +81,77 @@ class Uroven:
             raise ValueError(f"na x={x} není zem, nelze postavit '{ch}'")
         self.set(x, self.profil[x] - 1, ch)
 
+    # ------------------------------------------------------- terén
+    def teren(self, body):
+        """
+        Postaví povrch podle kontrolních bodů [(x, řádek), …]. Mezi nimi
+        stoupá/klesá po jedné dlaždici a každý přechod dostane šikmý svah,
+        takže z kopce je opravdu kopec, ne schodiště.
+        """
+        # 1) výška pro každý sloupec.
+        #    Klíčové: v úseku stoupání se mění o JEDNU dlaždici na sloupec.
+        #    Kdyby se změna rozprostřela (třeba 8 dlaždic na 14 sloupců),
+        #    střídal by se svah s rovinkou a z kopce by bylo schodiště
+        #    se zkosenými hranami. Takhle vznikne souvislý svah a za ním
+        #    plošina až k dalšímu kontrolnímu bodu.
+        h = [None] * self.sirka
+        akt = body[0][1]
+        for (xa, ya), (xb, yb) in zip(body, body[1:]):
+            for x in range(xa, min(xb, self.sirka - 1) + 1):
+                if   akt < yb: akt += 1
+                elif akt > yb: akt -= 1
+                h[x] = akt
+        posl = akt
+        for x in range(self.sirka):
+            if h[x] is None: h[x] = posl
+
+        # 2) zemina a profil
+        for x in range(self.sirka):
+            for y in range(h[x], TILE_H):
+                self.set(x, y, '#')
+            self.profil[x] = h[x]
+
+        # 3) svahy do přechodů
+        for x in range(self.sirka - 1):
+            if h[x+1] == h[x] - 1:                     # stoupá doprava
+                self.set(x, h[x] - 1, '/')
+                self.profil[x] = h[x] - 1
+            elif h[x+1] == h[x] + 1:                   # klesá doprava
+                self.set(x + 1, h[x], '\\')
+        self.vysky = h
+        return h
+
+    def tunel(self, x0, x1, strop, podlaha=None):
+        """Vyhloubí v zemině chodbu. Dole zůstane podlaha, po které se chodí."""
+        podlaha = podlaha if podlaha is not None else TILE_H - 1
+        for x in range(x0, x1 + 1):
+            for y in range(strop, podlaha):
+                self.set(x, y, ' ')
+
+    def podzemi(self, x0, x1, strop, vstup, vychod, podlaha=None):
+        """
+        Vyhloubí chodbu i s vchodem a východem. Hlídá si, že strop zůstane
+        aspoň dvě dlaždice pod povrchem — jinak by tunel prokousl kopec
+        a v zemi by zela díra.
+        """
+        podlaha = podlaha if podlaha is not None else TILE_H - 2
+        for x in range(x0, x1 + 1):
+            if self.vysky[x] > strop - 2:
+                raise ValueError(
+                    f"tunel {x0}–{x1}: na x={x} je povrch v řádku {self.vysky[x]}, "
+                    f"strop {strop} by ho prokousl (nech strop aspoň {self.vysky[x]+2})")
+        self.tunel(x0, x1, strop, podlaha + 1)
+        self.propadlo(*vstup)
+        self.propadlo(*vychod)
+
+    def propadlo(self, x0, x1):
+        """Díra v povrchu — cesta dolů do podzemí."""
+        for x in range(x0, x1 + 1):
+            y = self.vysky[x]
+            while y < TILE_H and self.m[y][x] in '#/\\':
+                self.set(x, y, ' ')
+                y += 1
+
     def bodlaky(self, x0, x1, y):
         for x in range(x0, x1 + 1):
             self.set(x, y, '^')
@@ -160,55 +231,55 @@ def zkontroluj(u):
 # ============================================================== úrovně
 def uroven1():
     """
-    Tři poschodí nad sebou (Sonic styl):
-      přízemí  řádek 20  — vždy průchozí, bezpečná cesta
-      patro    řádky 14–16 — dosažitelné dvojskokem, víc rybiček
-      podkroví řádky 8–10  — jen přes pružinu, klubíčko a srdíčko
+    Kopcovitá zahrada s podzemím.
 
-    Spadnout z patra neznamená smrt, jen návrat o poschodí níž — proto
-    tu skoro nejsou díry a pod horními cestami je vždycky něco měkkého.
+      povrch    vlní se mezi řádky 7 a 20 — kopce se svahy, ne schody
+      podzemí   chodby pod kopci; dolů se propadá dírou, ven vystřelí pružina
+      koruny    plošinky nad hřebeny pro odvážné
+
+    Povrchová cesta jde vždycky projít během doprava a skákáním.
     """
-    u = Uroven("Na zahradě", "day", 150,
-               "Nahoru vede pružina i dvojskok. Nahoře je víc rybiček.")
-    Z = 20
-    u.podlaha(0, 26, Z)
-    u.podlaha(31, 58, Z)
-    u.podlaha(62, 96, Z - 1)
-    u.podlaha(100, 128, Z)
-    u.podlaha(132, 149, Z - 2)
+    u = Uroven("Zahrada a podzemí", "day", 170,
+               "Kopce nahoru i dolů. Díry v zemi vedou do podzemí.")
 
-    u.set(3, Z-1, 'P')
-    u.set(24, Z-1, 'C'); u.set(90, Z-2, 'C'); u.set(124, Z-1, 'C')
-    u.set(146, Z-3, 'X')
+    h = u.teren([(0,20), (12,20), (26,12), (40,12), (54,20), (66,20),
+                 (80,7),  (96,7),  (112,20), (126,20), (138,15), (152,15),
+                 (162,19), (169,19)])
 
-    # --- přízemí: oblouky rybiček nad dírami
-    for a, b in [(27,30), (59,61), (97,99), (129,131)]:
-        u.oblouk(a-1, b+1, Z-2, 3)
-    for x in (40, 76, 120):
-        u.naZem(x, 'R')
+    u.set(3, h[3]-1, 'P')
+    u.set(152, h[152]-1, 'X')
+    for x in (10, 90, 134):
+        u.set(x, h[x]-1, 'C')
 
-    # --- patro (řádky 14–16): schůdky nahoru a dlouhé plošiny
-    u.schody(8, Z-3, 3)                      # 17, 15, 13 — nájezd z přízemí
-    u.plosina(18, 28, Z-6);  u.rada(20, Z-7, 5)
-    u.plosina(34, 46, Z-5);  u.rada(36, Z-6, 6)
-    u.plosina(52, 64, Z-6);  u.rada(54, Z-7, 6)
-    u.plosina(70, 84, Z-5);  u.rada(72, Z-6, 7)
-    u.plosina(90, 102, Z-6); u.rada(92, Z-7, 6)
-    u.plosina(108, 120, Z-5); u.rada(110, Z-6, 6)
-    u.plosina(126, 140, Z-6); u.rada(128, Z-7, 7)
+    # --- podzemí pod prvním kopcem (povrch je tam v řádku 12)
+    u.podzemi(22, 39, 16, vstup=(24,26), vychod=(35,37))
+    u.rada(28, 20, 4, 2)
+    u.set(32, 19, 'y')
+    u.set(36, 21, 'S')                       # pružina vystřelí zpátky nahoru
 
-    # --- podkroví (řádky 8–11): odměna za odvahu
-    u.plosina(24, 36, Z-11); u.rada(26, Z-12, 6)
-    u.plosina(44, 56, Z-12); u.set(50, Z-13, 'y')
-    u.plosina(66, 80, Z-11); u.rada(68, Z-12, 7)
-    u.plosina(88, 100, Z-12); u.set(94, Z-13, 'h')
-    u.plosina(110, 124, Z-11); u.rada(112, Z-12, 7)
+    # --- podzemí pod druhým kopcem, delší a hlubší (povrch v řádku 7)
+    u.podzemi(78, 98, 12, vstup=(80,82), vychod=(94,96))
+    u.rada(84, 20, 6, 2)
+    u.plosina(85, 93, 17)                    # plošinka uvnitř jeskyně
+    u.rada(86, 16, 4, 2)
+    u.set(89, 15, 'h')
+    u.set(95, 21, 'S')
 
-    # --- pružiny: z přízemí rovnou do podkroví (odraz ~9 dlaždic nahoru
-    #     a ~7 doprava), takže musí stát ve sloupci s volným nebem a doskok
-    #     má vyjít na podkrovní plošinu
-    for x in (16, 65, 104):
+    # --- povrch: rybičky po hřebenech a oblouky v údolích
+    for x in range(28, 41, 2): u.set(x, h[x]-2, 'o')
+    for x in range(82, 97, 2): u.set(x, h[x]-2, 'o')
+    for a, b in [(54,66), (112,126)]:
+        u.oblouk(a, b, 18, 4)
+
+    # --- koruny nad hřebeny
+    u.plosina(30, 40, 7);   u.rada(32, 6, 5)
+    u.plosina(82, 94, 2);   u.set(88, 1, 'y')
+    u.plosina(138, 146, 10); u.rada(140, 9, 4)   # končí před cílem, ať se musí sestoupit
+
+    for x in (58, 120, 132):
         u.pruzina(x)
+    for x in (48, 106, 146):
+        u.naZem(x, 'R')
     return u
 
 

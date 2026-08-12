@@ -451,33 +451,33 @@ try { const v = localStorage.getItem("mnau_variant"); if (v !== null) variantIdx
 /* @@LEVELS@@ */
 const LEVELS = [
 {
-  name: "Na zahradě", theme: "day",
-  hint: "Nahoru vede pružina i dvojskok. Nahoře je víc rybiček.",
+  name: "Zahrada a podzemí", theme: "day",
+  hint: "Kopce nahoru i dolů. Díry v zemi vedou do podzemí.",
   rows: [
-  "                                                                                                                                                      ",
-  "                                                                                                                                                      ",
-  "                                                                                                                                                      ",
-  "                                                                                                                                                      ",
-  "                                                                                                                                                      ",
-  "                                                                                                                                                      ",
-  "                                                                                                                                                      ",
-  "                                                  y                                           h                                                       ",
-  "                          o o o o o o       =============           o o o o o o o       =============           o o o o o o o                         ",
-  "                        =============                             ===============                             ===============                         ",
-  "                                                                                                                                                      ",
-  "                                                                                                                                                      ",
-  "                                                                                                                                                      ",
-  "              ==    o o o o o                         o o o o o o                           o o o o o o                         o o o o o o o         ",
-  "                  ===========       o o o o o o     =============       o o o o o o o     =============       o o o o o o     ===============         ",
-  "           ==               o     =============             o         ===============             o         =============         o                   ",
-  "                                                                                                                                                      ",
-  "        ==                                                                                                                                        X   ",
-  "                          o    o                          o   o             R             C     o   o                           o   o#################",
-  "   P                    C               R                     ###S###############################                       R   C       ##################",
-  "################S##########    ############################   ###################################   ####S########################   ##################",
-  "###########################    ############################   ###################################   #############################   ##################",
-  "###########################    ############################   ###################################   #############################   ##################",
-  "###########################    ############################   ###################################   #############################   ##################"
+  "                                                                                                                                                                          ",
+  "                                                                                        y                                                                                 ",
+  "                                                                                  =============                                                                           ",
+  "                                                                                                                                                                          ",
+  "                                                                                                                                                                          ",
+  "                                                                                  o o o o o o o                                                                           ",
+  "                                o o o o o                                                 C     o                                                                         ",
+  "                              ===========                                    /##   ###########  \                                                                         ",
+  "                                                                            /###   ###########   \                                                                        ",
+  "                                                                           /####   ###########   #\                                         o o o o                       ",
+  "                            o o o o o o                                   /#####   ###########   ##\                                      =========                       ",
+  "                                        o                                /######   ###########   ###\                                                                     ",
+  "                  /#####   ########   ##\                               /#####                     ##\                                                                    ",
+  "                 /######   ########   ###\                             /######                     ###\                                                                   ",
+  "                /#######   ########   ####\               o o o       /#######                     ####\              o o             C           R                       ",
+  "               /########   ########   #####\                         /########           h         #####\           o     o      /##S###################X                 ",
+  "              /#######                  ####\           o       o   /#########        o o o o      ######\        o         o   /########################\                ",
+  "             /########                  #####\                     /##########       =========     #######R                    /##########################\               ",
+  "            /#########                  ######\       o           o###########                     ########\    o             o############################\              ",
+  "   P      C/##########          y       #######\R                /############                     #########\                /############################################",
+  "######################      o o o o     ##################S###################      o o o o o o    #####################S#################################################",
+  "######################              S   ######################################                 S   #######################################################################",
+  "######################                  ######################################                     #######################################################################",
+  "##########################################################################################################################################################################"
   ]
 },
 {
@@ -586,6 +586,8 @@ function parseLevel(def) {
         case "=": tile = "="; break;
         case "^": tile = "^"; break;
         case "S": tile = "S"; break;
+        case "/": tile = "/"; break;      // svah stoupající doprava
+        case "\\": tile = "\\"; break;    // svah klesající doprava
         case "P": spawn = {x:px + TILE/2, y:py + TILE}; break;
         case "X": goal = {x:px, y:py - TILE + 8, w:TILE*1.6, h:TILE*1.6, t:0}; break;
         case "o": ents.push({k:"fish", x:px+TILE/2, y:py+TILE/2, r:13, t:rnd(0,6), dead:false}); fishTotal++; break;
@@ -661,6 +663,19 @@ function tileAt(cx, cy) {
   return L.grid[cy][cx];
 }
 function isSolid(c) { return c === "#" || c === "S"; }   // S = odrazová pružina
+function isSvah(c) { return c === "/" || c === "\\"; }
+
+/**
+ * Výška povrchu svahu v daném bodě. Svah není pevná dlaždice — vodorovně
+ * se přes něj prochází a jen se po něm stoupá a klesá. Díky tomu působí
+ * kopce jako kopce, ne jako schodiště.
+ */
+function svahY(cx, cy, worldX) {
+  const c = tileAt(cx, cy);
+  const u = clamp((worldX - cx*TILE) / TILE, 0, 1);
+  const vyska = (c === "/") ? u : 1 - u;          // 0 = dole, 1 = nahoře
+  return cy*TILE + TILE - vyska*TILE;
+}
 
 /* Kdy byla která pružina naposledy sešlápnutá — jen kvůli animaci stlačení. */
 const springT = {};
@@ -721,6 +736,23 @@ function moveAndCollide(e, dt) {
         } else if (c === "=") {
           if (e.vy > 0 && prevBottom <= ty + 2) { e.y = ty; e.vy = 0; e.onGround = true; }
         }
+      }
+    }
+  }
+
+  // --- svahy: povrch se počítá ze středu postavy, takže se po kopci
+  //     plynule stoupá i sbíhá místo narážení do schodů
+  {
+    const cx = Math.floor(e.x / TILE);
+    const cyOd = Math.floor((e.y - e.h) / TILE);
+    const cyDo = Math.floor((e.y + 10) / TILE);
+    for (let cy = cyOd; cy <= cyDo; cy++) {
+      if (!isSvah(tileAt(cx, cy))) continue;
+      const sy = svahY(cx, cy, e.x);
+      if (e.y >= sy - 1 && e.y <= sy + TILE * 1.2) {
+        e.y = sy;
+        if (e.vy > 0) e.vy = 0;
+        e.onGround = true;
       }
     }
   }
@@ -1548,7 +1580,10 @@ function drawTiles(cam) {
       const r = tileHash(cx, cy);
 
       if (c === "#") {
-        const openTop   = !isSolid(tileAt(cx, cy-1));
+        // pod svahem se travnatý povrch nekreslí — jinak z hladkého kopce
+        // vykukují římsy po jednotlivých dlaždicích
+        const nadDlazdice = tileAt(cx, cy-1);
+        const openTop   = !isSolid(nadDlazdice) && !isSvah(nadDlazdice);
         const openLeft  = !isSolid(tileAt(cx-1, cy));
         const openRight = !isSolid(tileAt(cx+1, cy));
 
@@ -1688,6 +1723,34 @@ function drawTiles(cam) {
           roundRect(x, y+11, TILE, 3, 1.5); g.fill();
         }
 
+      } else if (c === "/" || c === "\\") {
+        // svah: zemina pod diagonálou, travnatý pruh po hraně
+        const vpravo = c === "/";
+        g.fillStyle = col.body;
+        g.beginPath();
+        if (vpravo) { g.moveTo(x, y+TILE+1); g.lineTo(x+TILE+1, y); g.lineTo(x+TILE+1, y+TILE+1); }
+        else        { g.moveTo(x, y); g.lineTo(x+TILE+1, y+TILE+1); g.lineTo(x, y+TILE+1); }
+        g.closePath(); g.fill();
+        // travnatý povrch po diagonále
+        g.strokeStyle = col.top; g.lineWidth = 13; g.lineCap = "butt";
+        g.beginPath();
+        if (vpravo) { g.moveTo(x-1, y+TILE+7); g.lineTo(x+TILE+1, y+5); }
+        else        { g.moveTo(x-1, y+5); g.lineTo(x+TILE+1, y+TILE+7); }
+        g.stroke();
+        g.strokeStyle = col.top2; g.lineWidth = 4;
+        g.beginPath();
+        if (vpravo) { g.moveTo(x-1, y+TILE+12); g.lineTo(x+TILE+1, y+10); }
+        else        { g.moveTo(x-1, y+10); g.lineTo(x+TILE+1, y+TILE+12); }
+        g.stroke();
+        if (L.theme === "day" || L.theme === "forest") {
+          g.fillStyle = col.top;
+          for (let i = 0; i < 2; i++) {
+            const u = 0.25 + i*0.45;
+            const gx = x + u*TILE, gy = y + (vpravo ? (1-u) : u)*TILE + 2;
+            g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx+4, gy-8); g.lineTo(gx+8, gy);
+            g.closePath(); g.fill();
+          }
+        }
       } else if (c === "S") {
         // odrazová pružina — talířek na cívce, po sešlápnutí se stlačí
         const st = springT[cy * L.w + cx];
@@ -1973,7 +2036,7 @@ function updatePlay(dt) {
     gl.t += dt;
     // štědrá spouštěcí zóna — krabice musí zabrat i když kočka přeletí vysoko nad ní
     const tx0 = gl.x - 10, tx1 = gl.x + gl.w + 10;
-    const ty0 = gl.y - 200, ty1 = gl.y + gl.h + 60;
+    const ty0 = gl.y - 560, ty1 = gl.y + gl.h + 60;   // i když kočka přeletí vysoko nad krabicí
     if (pr > tx0 && pl < tx1 && pb > ty0 && pt < ty1) {
       game.state = S.CLEAR; game.stateT = 0;
       game.totalTime += game.time;
