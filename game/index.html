@@ -572,15 +572,19 @@ const game = {
 
 const player = {
   x:0, y:0, w:30, h:34, vx:0, vy:0,
-  onGround:false, facing:1, jumps:0, coyote:0, buffer:0,
+  onGround:false, facing:1, jumps:0, coyote:0, buffer:0, jumpHeld:false,
   animT:0, blink:0, squash:1, invuln:0, dead:false, carried:null,
   state:"idle", stepT:0, tailT:0
 };
 
 const P = {
-  GRAV: 2300, MAXFALL: 950, ACC: 2000, MAX: 300,
+  // Nesymetrická gravitace: nahoru lehčeji, ve vrcholu chvilka zavěšení,
+  // dolů rychleji. Dělá to ten „skokanský“ pocit, symetrická parabola
+  // působí líně nahoru a lekavě dolů.
+  GRAV: 2400, GRAV_UP: 1800, GRAV_APEX: 1200, APEX_VY: 90,
+  MAXFALL: 950, ACC: 2000, MAX: 300,
   FRIC_G: 2600, FRIC_A: 500,
-  JUMP: 760, JUMP2: 680, BOUNCE: 620,
+  JUMP: 690, JUMP2: 640, BOUNCE: 620,
   COYOTE: 0.10, BUFFER: 0.13
 };
 
@@ -1500,7 +1504,10 @@ function updatePlay(dt) {
 
   // ---------- skok
   player.coyote = player.onGround ? P.COYOTE : Math.max(0, player.coyote - dt);
-  player.buffer = K.jumpPress() ? P.BUFFER : Math.max(0, player.buffer - dt);
+  // Nabít skok umí jen frame() — jednou za snímek. Kdyby se stisk četl tady,
+  // při 60 fps běží fyzika dvakrát za snímek a jeden stisk mezerníku by
+  // spotřeboval oba skoky naráz (dvojskok by pak vůbec nešel).
+  player.buffer = Math.max(0, player.buffer - dt);
 
   if (player.buffer > 0) {
     if (player.coyote > 0 || player.jumps === 0) {
@@ -1522,10 +1529,18 @@ function updatePlay(dt) {
       if (CONFIG.mnoukaniPriSkoku > 0) Snd.meow(rnd(1.35, 1.55), 0.2, 0.13);
     }
   }
-  if (!K.jumpHeld() && player.vy < -240) player.vy *= 0.55;
+  // Puštění mezerníku skok zkrátí — ale jen JEDNOU, v okamžiku puštění.
+  // Dřív se násobení dělo v každém podkroku, takže výška skoku závisela
+  // na snímkovací frekvenci a krátké ťuknutí dávalo směšný poskok.
+  const drziSkok = K.jumpHeld();
+  if (!drziSkok && player.jumpHeld && player.vy < -200) player.vy *= 0.5;
+  player.jumpHeld = drziSkok;
 
   // ---------- gravitace
-  player.vy = Math.min(player.vy + P.GRAV*dt, P.MAXFALL);
+  let grav = P.GRAV;
+  if (player.vy < 0 && drziSkok) grav = P.GRAV_UP;          // stoupání s drženým skokem
+  if (Math.abs(player.vy) < P.APEX_VY) grav = P.GRAV_APEX;  // zavěšení ve vrcholu
+  player.vy = Math.min(player.vy + grav*dt, P.MAXFALL);
 
   const wasAir = !player.onGround;
   moveAndCollide(player, dt);
@@ -1939,6 +1954,8 @@ function frame(now) {
       break;
     }
     case S.PLAY: {
+      // Skok se nabíjí jednou za snímek, ne v každém podkroku fyziky.
+      if (K.jumpPress()) player.buffer = P.BUFFER;
       acc += dt;
       let guard = 0;
       while (acc >= 1/120 && guard < 8) { updatePlay(1/120); acc -= 1/120; guard++; }
