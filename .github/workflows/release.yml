@@ -53,16 +53,59 @@ jobs:
           git tag "v${{ steps.v.outputs.verze }}"
           git push origin "v${{ steps.v.outputs.verze }}"
 
-      - name: Sestavit a vydat .dmg (Apple Silicon i Intel)
+      # Release musí existovat předem. Kdyby ho zakládal electron-builder,
+      # dělají to dva publikátory (jeden na architekturu) současně, závodí
+      # spolu a část souborů se cestou ztratí — přesně to se stalo poprvé.
+      - name: Založit release
         if: steps.v.outputs.vydat == 'ano'
-        run: npx electron-builder --mac --arm64 --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          HRA=$(node -p "require('./game/version.json').version")
+          gh release create "v${{ steps.v.outputs.verze }}" \
+            --title "Mňau! ${{ steps.v.outputs.verze }}" \
+            --notes "Kočičí plošinovka pro macOS. Obsahuje hru $HRA.
+
+          **Který soubor stáhnout:** \`arm64\` pro Macy s čipem M1/M2/M3/M4, \`x64\` pro starší s Intelem.
+
+          Po instalaci macOS aplikaci napoprvé nepustí (není podepsaná od Apple) — stačí jít do *Nastavení systému → Soukromí a zabezpečení* a kliknout na **Přesto otevřít**. Dělá se to jen jednou, další aktualizace hry se stahují samy."
+
+      # Architektury po sobě, ne najednou — každý běh pak má jen jeden publikátor.
+      - name: Sestavit a vydat pro Apple Silicon
+        if: steps.v.outputs.vydat == 'ano'
+        run: npx electron-builder --mac --arm64 --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # aplikace se nepodepisuje – Apple Developer účet nemáme
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
+      - name: Sestavit a vydat pro Intel
+        if: steps.v.outputs.vydat == 'ano'
+        run: npx electron-builder --mac --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      # Bez téhle kontroly může projít zelený build s prázdným releasem.
+      - name: Zkontrolovat, že jsou instalátory opravdu nahrané
+        if: steps.v.outputs.vydat == 'ano'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="${{ steps.v.outputs.verze }}"
+          SOUBORY=$(gh release view "v$V" --json assets -q '.assets[] | select(.state=="uploaded") | .name')
+          echo "$SOUBORY"
+          for OCEKAVANY in "Mnau-$V-arm64.dmg" "Mnau-$V.dmg"; do
+            echo "$SOUBORY" | grep -qx "$OCEKAVANY" || { echo "::error::V releasu chybí $OCEKAVANY"; exit 1; }
+          done
+          echo "Oba instalátory jsou nahrané."
+
       # Kdyby build selhal, značka nesmí zůstat viset — jinak by si příští
       # běh myslel, že verze je vydaná, a už by ji nikdy nezkusil znovu.
-      - name: Uklidit značku po nezdaru
+      - name: Uklidit po nezdaru
         if: failure() && steps.v.outputs.vydat == 'ano'
-        run: git push --delete origin "v${{ steps.v.outputs.verze }}" || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete "v${{ steps.v.outputs.verze }}" --yes --cleanup-tag || true
+          git push --delete origin "v${{ steps.v.outputs.verze }}" || true
