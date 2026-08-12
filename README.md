@@ -114,13 +114,16 @@ kdyby se na zvednutí verze zapomnělo.)
 Jen když se mění `src/` nebo Electron:
 
 ```bash
-npm version patch          # zvedne verzi v package.json
-npm run release:game       # promítne appVersion do manifestu
+npm version patch --no-git-tag-version   # zvedne verzi v package.json
+npm run release:game                     # promítne appVersion do manifestu
 git add -A && git commit -m "aplikace 1.0.1" && git push
-git push --tags            # tohle spustí build na GitHubu
 ```
 
-GitHub Actions postaví `.dmg` pro Apple Silicon i Intel a nahraje je do Releases.
+**Značku ani nic dalšího dělat nemusíš.** GitHub Actions po pushnutí na `main`
+sám zjistí, že je v `package.json` nová verze, postaví `.dmg` pro Apple Silicon
+i Intel, vydá je do [Releases](https://github.com/jirischor98-netizen/mnau/releases)
+a označí verzi značkou. Když se verze nezměnila, workflow jen proběhne testy
+a nic nevydá — běžné commity tedy nic nezveřejňují.
 
 ### Co si můžeš přepsat
 

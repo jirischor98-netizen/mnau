@@ -1,24 +1,40 @@
-name: Sestavit aplikaci pro macOS
+name: Vydat aplikaci
 
-# Spustí se po pushnutí značky verze (např. v1.0.0) nebo ručně z webu GitHubu.
+# Vydává se samo: stačí zvednout "version" v package.json a pushnout na main.
+# Když už je verze vydaná, workflow nic neudělá — takže běžné commity nevadí.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write        # potřeba, aby mohl nahrát .dmg do Releases
+  contents: write        # potřeba na vytvoření Release a značky
 
 jobs:
-  macos:
+  vydat:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+
+      - name: Je co vydávat?
+        id: v
+        run: |
+          VERZE=$(node -p "require('./package.json').version")
+          echo "verze=$VERZE" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERZE" >/dev/null 2>&1; then
+            echo "Aplikace v$VERZE už vydaná je — přeskakuji."
+            echo "vydat=ne" >> "$GITHUB_OUTPUT"
+          else
+            echo "Vydávám aplikaci v$VERZE."
+            echo "vydat=ano" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Nainstalovat závislosti
         run: npm ci
@@ -26,9 +42,19 @@ jobs:
       - name: Testy aktualizací
         run: npm test
 
+      - name: Změřit mňoukání
+        run: npm run test:sound
+
       - name: Sestavit a vydat .dmg (Apple Silicon i Intel)
+        if: steps.v.outputs.vydat == 'ano'
         run: npx electron-builder --mac --arm64 --x64 --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # aplikace se nepodepisuje – Apple Developer účet nemáme
           CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Označit vydanou verzi
+        if: steps.v.outputs.vydat == 'ano'
+        run: |
+          git tag "v${{ steps.v.outputs.verze }}"
+          git push origin "v${{ steps.v.outputs.verze }}"

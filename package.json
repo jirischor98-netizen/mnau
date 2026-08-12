@@ -75,7 +75,8 @@
       {
         "provider": "github",
         "owner": "jirischor98-netizen",
-        "repo": "mnau"
+        "repo": "mnau",
+        "releaseType": "release"
       }
     ],
     "asar": true
