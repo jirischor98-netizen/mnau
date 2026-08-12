@@ -566,6 +566,7 @@ const game = {
   flash: 0,
   checkpoint: null,
   totalTime: 0,
+  fishPop: 0,          // poskočení počítadla, když do něj něco doletí
   particles: [],
   hearts_collected: 0
 };
@@ -573,6 +574,16 @@ const game = {
 const player = {
   x:0, y:0, w:30, h:34, vx:0, vy:0,
   onGround:false, facing:1, jumps:0, coyote:0, buffer:0, jumpHeld:false,
+  // --- stav animace
+  runPhase:0,        // fáze kroku vázaná na UJETOU VZDÁLENOST, ne na čas
+  faceLerp:1,        // plynulé otáčení místo okamžitého překlopení
+  earA:0, earV:0,    // pružina uší (dojezd)
+  tailA:0, tailV:0,  // pružina ocasu
+  flip:0,            // salto při dvojskoku
+  idle:0, sit:0,     // po chvíli bez pohybu si sedne
+  land:0,            // krátký efekt po dopadu
+  happy:0,           // přivřená očka po sebrání
+  lastFoot:-1,       // který krok už zvedl prach
   animT:0, blink:0, squash:1, invuln:0, dead:false, carried:null,
   state:"idle", stepT:0, tailT:0
 };
@@ -694,6 +705,48 @@ function heartBurst(x, y, n) {
     });
   }
 }
+/** Rozšiřující se prstenec — dopady, odrazy, sebrání. */
+function ring(x, y, color, r, life) {
+  game.particles.push({
+    x, y, vx: 0, vy: 0, r: 6, r2: r, life, max: life,
+    color, grav: 0, shape: "ring"
+  });
+}
+
+/* Sebrané věci letí obloukem do počítadla v HUDu. Kreslí se v souřadnicích
+   obrazovky, ne světa — cíl je pevné místo v rohu.                        */
+const flyers = [];
+function flyToHud(worldX, worldY, color, hodnota) {
+  flyers.push({
+    x: worldX - cam.x, y: worldY - cam.y,
+    x0: worldX - cam.x, y0: worldY - cam.y,
+    cx: (worldX - cam.x) * 0.45 + 312 * 0.55, cy: Math.min(worldY - cam.y, 120) - 90,
+    t: 0, dur: rnd(0.45, 0.62), color, hodnota, hotovo: false
+  });
+}
+function updateFlyers(dt) {
+  for (let i = flyers.length - 1; i >= 0; i--) {
+    const f = flyers[i];
+    f.t += dt;
+    const u = clamp(f.t / f.dur, 0, 1);
+    // kvadratická Bézierova křivka do počítadla rybiček
+    const e = u * u * (3 - 2 * u);
+    f.x = (1-e)*(1-e)*f.x0 + 2*(1-e)*e*f.cx + e*e*312;
+    f.y = (1-e)*(1-e)*f.y0 + 2*(1-e)*e*f.cy + e*e*35;
+    if (u >= 1) { game.fishPop = 1; flyers.splice(i, 1); }
+  }
+}
+function drawFlyers() {
+  for (const f of flyers) {
+    const u = clamp(f.t / f.dur, 0, 1);
+    g.globalAlpha = 1 - u * 0.25;
+    g.save(); g.translate(f.x, f.y); g.scale(1 - u * 0.35, 1 - u * 0.35);
+    drawFish(0, 0, f.t * 6);
+    g.restore();
+  }
+  g.globalAlpha = 1;
+}
+
 function updateParticles(dt) {
   for (let i = game.particles.length-1; i >= 0; i--) {
     const p = game.particles[i];
@@ -710,7 +763,15 @@ function drawParticles(cam) {
     g.globalAlpha = a;
     g.fillStyle = p.color;
     const x = p.x - cam.x, y = p.y - cam.y;
-    if (p.shape === "h") { heartPath(x, y, p.r*1.6); g.fill(); }
+    if (p.shape === "ring") {
+      const u = 1 - a;                       // 0 → 1 jak prstenec roste
+      g.strokeStyle = p.color;
+      g.lineWidth = 3.2 * a + 0.6;
+      g.beginPath();
+      g.ellipse(x, y, p.r + (p.r2 - p.r) * u, (p.r + (p.r2 - p.r) * u) * 0.34, 0, 0, 7);
+      g.stroke();
+    }
+    else if (p.shape === "h") { heartPath(x, y, p.r*1.6); g.fill(); }
     else if (p.shape === "s") {
       g.save(); g.translate(x,y); g.rotate(p.life*8);
       g.fillRect(-p.r/2, -p.r/2, p.r, p.r);
@@ -753,6 +814,91 @@ function furStrokes(x, y, w, h, n, color, angle, seed) {
   }
 }
 
+/* ---------------------- animační pomůcky pro kočku ---------------------- */
+
+/** Pružina s tlumením — dělá „dojezd“ uší a ocasu. */
+function spring(pos, vel, cil, tuhost, tlumeni, dt) {
+  vel += ((cil - pos) * tuhost - vel * tlumeni) * dt;
+  return [pos + vel * dt, vel];
+}
+
+/**
+ * Dráha tlapky během kroku. Během kontaktu se noha posouvá dozadu přesně
+ * rychlostí země (proto tlapky neklouzají), během švihu se obloukem vrací.
+ */
+function footPos(faze, krok, zdvih) {
+  const p = ((faze % 1) + 1) % 1;
+  if (p < 0.62) {                       // kontakt se zemí
+    return { x: krok * (0.5 - p / 0.62), y: 0 };
+  }
+  const u = (p - 0.62) / 0.38;          // švih vpřed
+  return { x: krok * (-0.5 + u), y: -zdvih * Math.sin(u * Math.PI) };
+}
+
+/**
+ * Nožička: mezi kyčlí a zemí má tahle kočka jen ~8 jednotek, takže žádná
+ * dvoučlánková kinematika — stačí lehce prohnutý tah zakončený tlapkou.
+ * `ohyb` posouvá střed křivky a dělá tím náznak kolena.
+ */
+function drawLeg(hx, hy, fx, fy, barva, sila, ohyb, tlapkaBarva) {
+  g.strokeStyle = barva; g.lineCap = "round";
+  g.lineWidth = sila;
+  g.beginPath();
+  g.moveTo(hx, hy);
+  g.quadraticCurveTo((hx + fx)/2 + ohyb, (hy + fy)/2, fx, fy);
+  g.stroke();
+  g.fillStyle = tlapkaBarva || barva;
+  g.beginPath(); g.ellipse(fx + 0.5, fy - 1.3, sila*0.62, sila*0.46, 0, 0, 7); g.fill();
+}
+
+/** Posune animaci kočky — pružiny, krok, salto, sed. */
+function updateCatAnim(p, dt) {
+  const rychlost = Math.abs(p.vx);
+
+  // krok podle ujeté vzdálenosti: 46 px = jeden celý cyklus
+  if (p.onGround) p.runPhase += (p.vx * dt) / 46;
+
+  // plynulé otočení
+  p.faceLerp = lerp(p.faceLerp, p.facing, 1 - Math.pow(0.0001, dt));
+
+  // uši: reagují na svislé zrychlení a na běh
+  const cilUsi = clamp(-p.vy / 900, -0.5, 0.5) + (rychlost / P.MAX) * 0.18;
+  [p.earA, p.earV] = spring(p.earA, p.earV, cilUsi, 190, 13, dt);
+
+  // ocas: vyvažuje pohyb, ve vzduchu se natáhne dozadu
+  const cilOcas = (p.onGround ? Math.sin(p.runPhase * Math.PI * 2) * 0.25
+                              : clamp(p.vy / 700, -0.7, 0.7))
+                  - (p.vx / P.MAX) * 0.35;
+  [p.tailA, p.tailV] = spring(p.tailA, p.tailV, cilOcas, 120, 9, dt);
+
+  // salto po dvojskoku
+  if (p.flip > 0) p.flip = Math.max(0, p.flip - dt * 2.4);
+
+  // dopad a radost odeznívají
+  p.land  = Math.max(0, p.land  - dt * 3.4);
+  p.happy = Math.max(0, p.happy - dt);
+
+  // po chvíli klidu si sedne
+  if (p.onGround && rychlost < 12) p.idle += dt; else p.idle = 0;
+  p.sit = lerp(p.sit, p.idle > 2.6 ? 1 : 0, 1 - Math.pow(0.004, dt));
+
+  // prach zpod tlapek při doběhu
+  if (p.onGround && rychlost > 120) {
+    const krok = Math.floor(p.runPhase * 2);
+    if (krok !== p.lastFoot) {
+      p.lastFoot = krok;
+      for (let i = 0; i < 3; i++) {
+        game.particles.push({
+          x: p.x - p.facing * rnd(2, 10), y: p.y - 1,
+          vx: -p.facing * rnd(20, 70), vy: rnd(-60, -10),
+          r: rnd(2, 4.5), life: 0.34, max: 0.34,
+          color: "rgba(255,255,255,.75)", grav: 240, shape: "c"
+        });
+      }
+    }
+  }
+}
+
 function drawCat(px, py, facing, opts) {
   const V = VARIANTS[variantIdx];
   const o = opts || {};
@@ -761,26 +907,44 @@ function drawCat(px, py, facing, opts) {
   const air = o.air || 0;          // -1 padá, 1 letí nahoru, 0 na zemi
   const sq  = o.squash || 1;
 
+  const A = o.anim || null;             // stav animace hráče (v menu chybí)
+  const faze  = A ? A.runPhase : 0;
+  const sit   = A ? A.sit : 0;
+  const flip  = A ? A.flip : 0;
+  const land  = A ? A.land : 0;
+  const earA  = A ? A.earA : 0;
+  const tailA = A ? A.tailA : Math.sin(t*1.6) * 0.2;
+  const smer  = A ? A.faceLerp : facing;   // plynulé otáčení
+
   g.save();
   g.translate(px, py);
-  g.scale(facing * sq, 1/sq * (o.stretch || 1));
 
-  const bob = Math.sin(t*3) * 1.2;
-  const legPhase = t * 14 * (0.4 + run);
-
-  // ---- stín
-  g.globalAlpha = 0.18;
+  // stín patří na zem — nesmí se točit se saltem ani naklánět s tělem
+  g.globalAlpha = 0.18 * (air !== 0 ? 0.55 : 1);
   g.fillStyle = "#000";
-  g.beginPath(); g.ellipse(0, 1, 17, 5, 0, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(0, 1, 17 * (air !== 0 ? 0.82 : 1), 5, 0, 0, 7); g.fill();
   g.globalAlpha = 1;
+
+  // salto při dvojskoku se točí kolem těžiště, ne kolem tlapek
+  if (flip > 0) { g.translate(0, -18); g.rotate(facing * flip * Math.PI * 2); g.translate(0, 18); }
+  // vodorovné měřítko podle plynulého otočení: v půlce otočky je kočka „na hraně“
+  g.scale(clamp(smer, -1, 1) * sq, 1/sq * (o.stretch || 1));
+
+  // při běhu se tělo houpe dvakrát za cyklus, v sedu klid
+  const bob = (1 - sit) * (Math.sin(faze * Math.PI * 4) * 1.6 * run + Math.sin(t*3) * 1.2 * (1 - run))
+              + sit * 2;
+  const dopad = land * 3;               // krátké přimáčknutí po dopadu
+
+  // (stín se kreslí dřív, mimo rotaci — viz výše)
 
   // ---- ocas: kuželovitý, s pruhy a chlupatou špičkou
   {
-    const wag = Math.sin(t*4) * 0.35 + (air !== 0 ? 0.4 : 0);
-    // delší, ladnější oblouk se zúžením ke špičce
-    const p0 = { x: -10, y: -14 };
-    const p1 = { x: -30 - run*5, y: -22 + wag*11 };
-    const p2 = { x: -19 + Math.sin(t*4)*5, y: -44 + wag*9 };
+    // ocas vede pružina (tailA) — má proto dojezd a při skoku se natáhne
+    const wag = tailA + Math.sin(t*2.4) * 0.10;         // dýchání navrch
+    // v sedu se ocas stočí dopředu kolem tlapek, jinak dělá ladné „S“ vzadu
+    const p0 = { x: -10, y: -13 + sit * 3 };
+    const p1 = { x: -25 - run*4 + sit*10, y: -19 + wag*10 - sit*2 };
+    const p2 = { x: -15 + wag*8 + sit*30, y: -35 + wag*9 + sit*30 };
     const at = u => ({
       x: (1-u)*(1-u)*p0.x + 2*(1-u)*u*p1.x + u*u*p2.x,
       y: (1-u)*(1-u)*p0.y + 2*(1-u)*u*p1.y + u*u*p2.y
@@ -790,7 +954,7 @@ function drawCat(px, py, facing, opts) {
     for (let i = 0; i < N; i++) {
       const u = i/N, a = at(u), b = at((i+1)/N);
       g.strokeStyle = (V.stripes && i % 4 === 1) ? V.dark : V.fur;
-      g.lineWidth = 9.2 * (1 - u*0.55);           // od kořene ke špičce se zužuje
+      g.lineWidth = 8.2 * (1 - u*0.5);            // od kořene ke špičce se zužuje
       g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
     }
     // světlá chlupatá špička — jen pár chloupků ven, žádná hvězdice
@@ -808,13 +972,31 @@ function drawCat(px, py, facing, opts) {
     }
   }
 
-  // ---- zadní nohy
-  const l1 = air !== 0 ? (air > 0 ? -4 : 3) : Math.sin(legPhase) * 5 * (0.3 + run);
-  const l2 = air !== 0 ? (air > 0 ? -2 : 4) : Math.sin(legPhase + Math.PI) * 5 * (0.3 + run);
-  g.fillStyle = V.dark;
-  roundRect(-13 + l1*0.6, -10, 9, 10 + (air > 0 ? -3 : 0), 4); g.fill();
-  g.fillStyle = V.fur;
-  roundRect(5 + l2*0.6, -10, 9, 10 + (air > 0 ? -3 : 0), 4); g.fill();
+  // ---- zadní nohy (kreslí se před tělem, aby byly „za“ ním)
+  //
+  // Ve vzduchu se nohy skrčí / natáhnou, na zemi jdou po dráze kroku.
+  // Kyčel je pevná, tlapka se pohybuje — díky tomu tlapky neklouzají.
+  const krok  = 8 + run * 7;
+  const zdvih = 2.4 + run * 3.2;
+  function noha(kyclX, kyclY, fazePosun, barva, sila, ohyb, tlapka) {
+    let fx, fy;
+    if (sit > 0.5) {                       // v sedu tlapky pod tělem
+      fx = kyclX + 1.5; fy = -0.5;
+    } else if (air !== 0) {                // skrčené při stoupání, natažené při pádu
+      fx = kyclX + (air > 0 ? -2.2 : 2.8);
+      fy = air > 0 ? -3.2 : -0.4;
+    } else {
+      const f = footPos(faze + fazePosun, krok, zdvih);
+      fx = kyclX + f.x * 0.5;
+      fy = f.y;
+    }
+    drawLeg(kyclX, kyclY - dopad * 0.4, fx, fy - dopad * 0.2, barva, sila, ohyb, tlapka);
+  }
+  // vzdálenější pár tmavší — dělá to hloubku
+  g.globalAlpha = 0.82;
+  noha(-8.5, -8 + sit * 3, 0.50, V.dark, 4.8,  1.6, V.dark);   // zadní vzdálená
+  noha( 7.5, -7 + sit * 2, 0.08, V.dark, 4.4, -1.4, V.dark);   // přední vzdálená
+  g.globalAlpha = 1;
 
   // ---- tělo
   const by = -18 + bob;
@@ -846,16 +1028,9 @@ function drawCat(px, py, facing, opts) {
   furStrokes(-4, by - 4, 20, 16, 14, V.dark, -0.9, 2);
   g.globalAlpha = 1;
 
-  // ---- přední tlapky s prstíky
-  for (const [lx, off] of [[6 - l1*0.5, 0], [-2 - l2*0.5, 1]]) {
-    g.fillStyle = V.belly;
-    roundRect(lx, -8, 8, 8, 4); g.fill();
-    g.strokeStyle = "rgba(120,95,110,.35)"; g.lineWidth = 0.9;
-    g.beginPath();
-    g.moveTo(lx + 2.7, -3.4); g.lineTo(lx + 2.7, -0.6);
-    g.moveTo(lx + 5.3, -3.4); g.lineTo(lx + 5.3, -0.6);
-    g.stroke();
-  }
+  // ---- bližší pár nohou (přes tělo)
+  noha(-6.5, -8 + sit * 3, 0.00, V.fur, 5.4,  1.8, V.belly);   // zadní bližší
+  noha( 9.5, -7 + sit * 2, 0.58, V.fur, 5.0, -1.6, V.belly);   // přední bližší
 
   // ---- náprsenka (límec ze srsti)
   g.fillStyle = V.belly;
@@ -863,18 +1038,29 @@ function drawCat(px, py, facing, opts) {
   furArc(7, by + 2, 7.5, 5.5, -Math.PI*0.15, Math.PI*0.9, 8, 2.6, V.belly, 7);
 
   // ---- hlava
-  const hx = 7, hy = -33 + bob + (air > 0 ? -1 : 0);
+  const hx = 7 + sit * 1.5, hy = -33 + bob + (air > 0 ? -1 : 0) + dopad * 0.6 + sit * 4;
   g.save();
   g.translate(hx, hy);
-  g.rotate(Math.sin(t*1.7) * 0.05 + (run > 0.4 ? 0.06 : 0));
+  g.rotate(Math.sin(t*1.7) * 0.05 + (run > 0.4 ? 0.06 : 0) - earA * 0.12);
 
-  // uši
+  // uši — sklápí se dozadu při stoupání a při běhu (earA je pružina s dojezdem)
+  g.save();
+  g.rotate(0);
+  const ucho = (x1,y1, x2,y2, x3,y3, sklon) => {
+    // sklopení otáčí špičku ucha kolem kořene
+    const c = Math.cos(sklon), s = Math.sin(sklon);
+    const rx = (x,y) => ({ x: x1 + (x-x1)*c - (y-y1)*s, y: y1 + (x-x1)*s + (y-y1)*c });
+    const b = rx(x2,y2), d = rx(x3,y3);
+    g.beginPath(); g.moveTo(x1,y1); g.lineTo(b.x,b.y); g.lineTo(d.x,d.y); g.closePath(); g.fill();
+  };
+  const sklonL = -earA * 0.55, sklonP = -earA * 0.55;
   g.fillStyle = V.fur;
-  g.beginPath(); g.moveTo(-11,-6); g.lineTo(-14.5,-21); g.lineTo(-2,-11); g.closePath(); g.fill();
-  g.beginPath(); g.moveTo(9,-8);   g.lineTo(13.5,-22);  g.lineTo(1,-12);  g.closePath(); g.fill();
+  ucho(-11,-6,  -14.5,-21, -2,-11,  sklonL);
+  ucho(9,-8,    13.5,-22,  1,-12,   sklonP);
   g.fillStyle = V.ear;
-  g.beginPath(); g.moveTo(-10,-8); g.lineTo(-12.4,-17); g.lineTo(-4,-11); g.closePath(); g.fill();
-  g.beginPath(); g.moveTo(8,-10);  g.lineTo(11.4,-18);  g.lineTo(3,-12);  g.closePath(); g.fill();
+  ucho(-10,-8,  -12.4,-17, -4,-11,  sklonL);
+  ucho(8,-10,   11.4,-18,  3,-12,   sklonP);
+  g.restore();
   // chloupky v uších
   g.strokeStyle = V.belly; g.lineWidth = 1;
   g.beginPath();
@@ -913,11 +1099,18 @@ function drawCat(px, py, facing, opts) {
   g.globalAlpha = 1;
 
   // ---- oči: duhovka se svislou zorničkou
-  const blinking = o.blink;
+  const radost = A && A.happy > 0;
+  const blinking = o.blink || radost;
   if (blinking) {
     g.strokeStyle = "#2c2438"; g.lineWidth = 2; g.lineCap = "round";
-    g.beginPath(); g.moveTo(-6.4,0); g.quadraticCurveTo(-3.6,2.6,-0.8,0); g.stroke();
-    g.beginPath(); g.moveTo(4.8,0);  g.quadraticCurveTo(7.6,2.6,10.4,0);  g.stroke();
+    if (radost) {
+      // spokojená přivřená očka ve tvaru ∪ (po sebrání rybičky)
+      g.beginPath(); g.moveTo(-6.4,1.6); g.quadraticCurveTo(-3.6,-2.2,-0.8,1.6); g.stroke();
+      g.beginPath(); g.moveTo(4.8,1.6);  g.quadraticCurveTo(7.6,-2.2,10.4,1.6);  g.stroke();
+    } else {
+      g.beginPath(); g.moveTo(-6.4,0); g.quadraticCurveTo(-3.6,2.6,-0.8,0); g.stroke();
+      g.beginPath(); g.moveTo(4.8,0);  g.quadraticCurveTo(7.6,2.6,10.4,0);  g.stroke();
+    }
   } else {
     for (const ex of [-3.6, 7.4]) {
       // bělmo / duhovka
@@ -1456,6 +1649,8 @@ function loadLevel(i, keepStats) {
   game.hearts = 3;
   game.time = 0;
   game.particles.length = 0;
+  flyers.length = 0;
+  game.fishPop = 0;
   game.checkpoint = { x: game.lvl.spawn.x, y: game.lvl.spawn.y };
   respawn(true);
 }
@@ -1520,6 +1715,8 @@ function updatePlay(dt) {
     } else if (player.jumps === 1) {
       player.vy = -P.JUMP2; player.jumps = 2; player.buffer = 0;
       player.squash = 0.85;
+      player.flip = 1;                    // kočka udělá ve vzduchu salto
+      ring(player.x, player.y - 16, "#fff3c4", 34, 0.45);
       for (let i=0;i<8;i++){
         game.particles.push({x:player.x + rnd(-14,14), y:player.y - 6, vx:rnd(-70,70), vy:rnd(-30,60),
           r:rnd(2,5), life:0.4, max:0.4, color:"#fff3c4", grav:120, shape:"s"});
@@ -1547,7 +1744,9 @@ function updatePlay(dt) {
   if (player.onGround) {
     if (wasAir && player.vy === 0) {
       player.squash = 1.22;
+      player.land = 1;
       puff(player.x, player.y, 7, "#ffffff", 110, 60);
+      ring(player.x, player.y, "rgba(255,255,255,.9)", 30, 0.32);   // vlnka po dopadu
     }
     player.jumps = 0;
   } else if (player.jumps === 0 && player.coyote <= 0) {
@@ -1558,6 +1757,7 @@ function updatePlay(dt) {
   if (player.carried) { player.x += player.carried.dx; player.y += player.carried.dy; }
 
   player.x = clamp(player.x, player.w/2, L.pw - player.w/2);
+  updateCatAnim(player, dt);
   player.squash = lerp(player.squash, 1, dt*9);
   player.invuln = Math.max(0, player.invuln - dt);
   player.animT += dt;
@@ -1608,9 +1808,21 @@ function updatePlay(dt) {
       const dx = player.x - e.x, dy = (player.y - player.h/2) - e.y;
       if (dx*dx + dy*dy < (e.r + 20)*(e.r + 20)) {
         e.dead = true;
-        if (e.k === "fish")  { game.fish++; Snd.coin();  sparkle(e.x, e.y, 8, "#bfe9ff"); }
-        if (e.k === "yarn")  { game.fish += 5; Snd.yarn(); sparkle(e.x, e.y, 16, "#ff9ec0"); }
-        if (e.k === "heart") { game.hearts = Math.min(5, game.hearts+1); Snd.heart(); heartBurst(e.x, e.y, 6); }
+        player.happy = 0.55;                       // kočka se zaraduje
+        if (e.k === "fish") {
+          game.fish++; Snd.coin(); sparkle(e.x, e.y, 8, "#bfe9ff");
+          ring(e.x, e.y, "rgba(190,233,255,.9)", 26, 0.3);
+          flyToHud(e.x, e.y, "#7ecbff", 1);
+        }
+        if (e.k === "yarn") {
+          game.fish += 5; Snd.yarn(); sparkle(e.x, e.y, 16, "#ff9ec0");
+          ring(e.x, e.y, "rgba(255,158,192,.9)", 40, 0.4);
+          for (let i = 0; i < 5; i++) flyToHud(e.x, e.y, "#ff9ec0", 1);
+        }
+        if (e.k === "heart") {
+          game.hearts = Math.min(5, game.hearts+1); Snd.heart(); heartBurst(e.x, e.y, 6);
+          ring(e.x, e.y, "rgba(255,95,141,.9)", 44, 0.45);
+        }
       }
     } else if (e.k === "check") {
       if (!e.on && Math.abs(player.x - e.x) < 34 && Math.abs(player.y - e.y) < 46) {
@@ -1628,8 +1840,11 @@ function updatePlay(dt) {
           player.jumps = 1;
           player.squash = 0.8;
           game.fish += 2;
+          player.happy = 0.5;
           Snd.stomp();
           puff(ex+ew/2, ey+eh/2, 12, e.k === "bee" ? "#ffd166" : "#8e86a8", 160, 200);
+          ring(ex+ew/2, ey+eh, "rgba(255,255,255,.85)", 36, 0.32);
+          for (let i = 0; i < 2; i++) flyToHud(ex+ew/2, ey+eh/2, "#7ecbff", 1);
         } else {
           hurt(player.x < ex + ew/2 ? -1 : 1);
         }
@@ -1722,7 +1937,7 @@ function drawWorld() {
         g.translate(0, -game.stateT*80 + game.stateT*game.stateT*120);
       }
       drawCat(player.x - cam.x, player.y - cam.y, player.facing, {
-        t: player.animT, run, air, squash: player.squash, blink: blinkNow
+        t: player.animT, run, air, squash: player.squash, blink: blinkNow, anim: player
       });
       g.restore();
     }
@@ -1756,8 +1971,11 @@ function drawHUD() {
   // rybičky
   g.fillStyle = "rgba(28,20,45,.58)";
   roundRect(280, 12, 150, 46, 14); g.fill();
-  g.save(); g.translate(312, 35); g.scale(.95,.95); drawFish(0,0,performance.now()/700); g.restore();
-  textShadow("× " + game.fish, 340, 36, 24, "#fff", "left");
+  const pop = 1 + game.fishPop * 0.45;                 // poskočí, když doletí rybička
+  g.save(); g.translate(312, 35); g.scale(.95*pop, .95*pop); drawFish(0,0,performance.now()/700); g.restore();
+  g.save(); g.translate(340, 36); g.scale(pop, pop);
+  textShadow("× " + game.fish, 0, 0, 24, game.fishPop > 0.1 ? "#ffe98a" : "#fff", "left");
+  g.restore();
 
   // název + čas
   g.fillStyle = "rgba(28,20,45,.58)";
@@ -1961,7 +2179,10 @@ function frame(now) {
       while (acc >= 1/120 && guard < 8) { updatePlay(1/120); acc -= 1/120; guard++; }
       if (guard >= 8) acc = 0;
       updateParticles(dt);
+      updateFlyers(dt);
+      game.fishPop = Math.max(0, game.fishPop - dt * 3.5);
       drawWorld();
+      drawFlyers();
       drawHUD();
       if (pressed.KeyP || pressed.Escape || clickedId === "pause") { game.state = S.PAUSE; game.stateT = 0; }
       break;
