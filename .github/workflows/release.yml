@@ -45,6 +45,14 @@ jobs:
       - name: Změřit mňoukání
         run: npm run test:sound
 
+      # Značka musí existovat DŘÍV než release — GitHub jinak odmítne
+      # vydaný (nekoncepční) release s chybou "must have a valid tag".
+      - name: Označit verzi
+        if: steps.v.outputs.vydat == 'ano'
+        run: |
+          git tag "v${{ steps.v.outputs.verze }}"
+          git push origin "v${{ steps.v.outputs.verze }}"
+
       - name: Sestavit a vydat .dmg (Apple Silicon i Intel)
         if: steps.v.outputs.vydat == 'ano'
         run: npx electron-builder --mac --arm64 --x64 --publish always
@@ -53,8 +61,8 @@ jobs:
           # aplikace se nepodepisuje – Apple Developer účet nemáme
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
-      - name: Označit vydanou verzi
-        if: steps.v.outputs.vydat == 'ano'
-        run: |
-          git tag "v${{ steps.v.outputs.verze }}"
-          git push origin "v${{ steps.v.outputs.verze }}"
+      # Kdyby build selhal, značka nesmí zůstat viset — jinak by si příští
+      # běh myslel, že verze je vydaná, a už by ji nikdy nezkusil znovu.
+      - name: Uklidit značku po nezdaru
+        if: failure() && steps.v.outputs.vydat == 'ano'
+        run: git push --delete origin "v${{ steps.v.outputs.verze }}" || true
