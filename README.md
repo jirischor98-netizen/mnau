@@ -57,10 +57,21 @@ ke hvězdám.
 ```bash
 npm install        # jednou
 npm start          # spustit aplikaci
-npm test           # testy aktualizačního mechanismu (27 testů)
+npm test           # testy aktualizačního mechanismu (27 testů, podvržená síť)
+npm run test:live  # ostrý test: opravdu stáhne hru z GitHubu a ověří ji
 npm run test:sound # změří mňouknutí (spektrum musí udělat oblouk)
 npm run icon       # překreslit ikonu z kódu
 npm run dist       # postavit .dmg lokálně do dist/
+```
+
+`npm test` běží i v CI. `npm run test:live` schválně **ne** — sahá na
+`raw.githubusercontent.com`, který po pushnutí ještě chvíli servíruje starý
+soubor, takže by v CI náhodně selhával. Pouštěj ho ručně po vydání, když si
+chceš být jistý, že aktualizace opravdu dojde až na disk:
+
+```bash
+npm run release:game && git add -A && git commit -m "hra 1.3.0" && git push
+sleep 60 && npm run test:live
 ```
 
 Hra samotná je **jeden soubor** [`game/index.html`](game/index.html) — čisté
