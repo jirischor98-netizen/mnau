@@ -168,3 +168,13 @@ MNAU_SCREENSHOT=/tmp/snimek.png npm start
 MNAU_SCREENSHOT=/tmp/pauza.png \
   MNAU_SCREENSHOT_JS='game.state=2; loadLevel(1,false); setTimeout(()=>game.state=6,200)' npm start
 ```
+
+## Použité zdroje
+
+Mňouknutí je skutečná nahrávka kocoura jménem Silas — natočil **Dan Crosby**,
+[Meow.ogg](https://commons.wikimedia.org/wiki/File:Meow.ogg) z Wikimedia Commons,
+licence [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+Nahrávka je oříznutá, normalizovaná a zabalená do `game/index.html` v base64.
+Sdílíš-li ji dál, platí pro ni stejná licence.
+
+Všechno ostatní — grafika, hudba i zbývající zvuky — vzniká za běhu v kódu.

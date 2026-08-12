@@ -57,12 +57,13 @@
    ========================================================================= */
 const CONFIG = {
   jmenoHry:    "Mňau!",
+  jmenoKocky:  "Hanička Kočičková",             // hrdinka; jméno se objeví v menu i na konci
   podtitul:    "roztomilé kočičí dobrodružství",
   proKoho:     "pro tebe",                       // zobrazí se pod titulkem
   mnoukaniPriSkoku: 0.7,                         // jak často kočka při skoku mňoukne (0 = nikdy, 1 = vždy)
   vzkazNadpis: "Dokázala jsi to!",
   vzkazText: [
-    "Kočička našla všechny krabice,",
+    "Hanička Kočičková našla všechny krabice,",
     "všechny rybičky i cestu ke hvězdám.",
     "",
     "Ale to nejlepší už dávno našla —",
@@ -136,8 +137,14 @@ function textShadow(str, x, y, size, color, align, weight) {
 }
 
 /* =============================== zvuky ================================== */
+
+/* Skutečná nahrávka mňouknutí (kocour Silas, natočil Dan Crosby, CC BY-SA 3.0,
+   Wikimedia Commons — viz README). Je zabalená přímo tady v base64, aby hra
+   zůstala jediný soubor, který jde otevřít i dvojklikem bez aplikace.       */
+const MEOW_DATA = "data:audio/mp4;base64,AAAAHGZ0eXBNNEEgAAAAAE00QSBtcDQyaXNvbQAAA45tb292AAAAbG12aGQAAAAA5qIyeeaiMnkAAFYiAABMAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACIHRyYWsAAABcdGtoZAAAAAfmojJ55qIyeQAAAAEAAAAAAABMAAAAAAAAAAAAAAAAAAEAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAbxtZGlhAAAAIG1kaGQAAAAA5qIyeeaiMnkAAFYiAABMAAAAAAAAAAAiaGRscgAAAAAAAAAAc291bgAAAAAAAAAAAAAAAAAAAAABcm1pbmYAAAAQc21oZAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABNnN0YmwAAAB2c3RzZAAAAAAAAAABAAAAZm1wNGEAAAAAAAAAAQAAAAAAAAAAAAIAEAAAAABWIgAAAAAAM2VzZHMAAAAAA4CAgCIAAAAEgICAFEAUABgAAABJ6AAA+gAFgICAAhOIBoCAgAECAAAAD3NidGQAAAAASTE2AAAAGHN0dHMAAAAAAAAAAQAAABMAAAQAAAAAKHN0c2MAAAAAAAAAAgAAAAEAAAALAAAAAQAAAAIAAAAIAAAAAQAAAGBzdHN6AAAAAAAAAAAAAAATAAAABAAAAUEAAAFXAAABpAAAASYAAAFYAAABPAAAAUMAAAE1AAABIAAAAT0AAAFZAAABWQAAAXgAAAFXAAABaQAAAWYAAAFaAAAATQAAABhzdGNvAAAAAAAAAAIAABAAAAAczwAAAPp1ZHRhAAAA8m1ldGEAAAAAAAAAImhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAAAMRpbHN0AAAAvC0tLS0AAAAcbWVhbgAAAABjb20uYXBwbGUuaVR1bmVzAAAAFG5hbWUAAAAAaVR1blNNUEIAAACEZGF0YQAAAAEAAAAAIDAwMDAwMDAwIDAwMDAwODQwIDAwMDAwM0FCIDAwMDAwMDAwMDAwMDQwMTUgMDAwMDAwMDAgMDAwMDAwMDAgMDAwMDAwMDAgMDAwMDAwMDAgMDAwMDAwMDAgMDAwMDAwMDAgMDAwMDAwMDAgMDAwMDAwMDAAAAxOZnJlZQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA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";
+
 const Snd = {
-  ctx:null, master:null, muted:false,
+  ctx:null, master:null, muted:false, sample:null, sampleFailed:false,
   init() {
     if (this.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -146,6 +153,16 @@ const Snd = {
     this.master = this.ctx.createGain();
     this.master.gain.value = 0.28;
     this.master.connect(this.ctx.destination);
+    this.loadSample();
+  },
+  /** Načte nahrávku. Když se to nepovede, mňouká se dál synteticky. */
+  loadSample() {
+    if (!this.ctx || this.sample || this.sampleFailed) return;
+    fetch(MEOW_DATA)
+      .then(r => r.arrayBuffer())
+      .then(b => this.ctx.decodeAudioData(b))
+      .then(buf => { this.sample = buf; })
+      .catch(() => { this.sampleFailed = true; });
   },
   resume() { if (this.ctx && this.ctx.state === "suspended") this.ctx.resume(); },
   tone(f1, f2, dur, type, vol, delay) {
@@ -163,6 +180,7 @@ const Snd = {
     o.start(t0); o.stop(t0 + dur + 0.02);
   },
   jump()    { this.tone(420, 760, 0.16, "triangle", 0.32); },
+  spring()  { this.tone(300, 1180, 0.20, "triangle", 0.34); this.tone(600, 1600, 0.16, "square", 0.12, 0.02); },
   jump2()   { this.tone(600, 980, 0.16, "triangle", 0.26); },
 
   /* Opravdové „mňau“ — formantová syntéza.
@@ -174,6 +192,29 @@ const Snd = {
     if (!this.ctx || this.muted) return;
     const ctx = this.ctx;
     pitch = pitch || 1; len = len || 0.45; vol = vol || 0.26;
+
+    // --- skutečná nahrávka, pokud se načetla; rychlost přehrávání dělá výšku
+    //     i délku a drobný rozptyl zajistí, že dvě mňouknutí po sobě nezní
+    //     jako kopie
+    if (this.sample) {
+      const t0 = ctx.currentTime;
+      const src = ctx.createBufferSource(), gn = ctx.createGain();
+      src.buffer = this.sample;
+      src.playbackRate.value = pitch * rnd(0.95, 1.06);
+      const hlas = vol * 2.4;
+      gn.gain.setValueAtTime(hlas, t0);
+      src.connect(gn); gn.connect(this.master);
+      src.start(t0);                         // start MUSÍ být před stop, jinak výjimka
+      const trvani = this.sample.duration / src.playbackRate.value;
+      if (len < trvani) {                    // kratší mňouknutí = plynulé doznění
+        gn.gain.setValueAtTime(hlas, t0 + len * 0.6);
+        gn.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+        src.stop(t0 + len + 0.02);
+      }
+      return;
+    }
+
+    // --- záloha: syntéza (kdyby se nahrávka nenačetla nebo ji prohlížeč neuměl)
     const t0 = ctx.currentTime;
     const f0 = 460 * pitch;
 
@@ -407,25 +448,36 @@ try { const v = localStorage.getItem("mnau_variant"); if (v !== null) variantIdx
     C  polštářek       P  start                     X  krabice (cíl)
     R  vysavač         B  včelka
     M  pojízdná plošina (vodorovně)   V  (svisle)                        */
+/* @@LEVELS@@ */
 const LEVELS = [
 {
   name: "Na zahradě", theme: "day",
-  hint: "◀ ▶ nebo A/D = chůze     MEZERNÍK = skok (dvakrát = dvojskok)",
+  hint: "Nahoru vede pružina i dvojskok. Nahoře je víc rybiček.",
   rows: [
-  "                                                                    ",
-  "                                                                    ",
-  "              o o                                                   ",
-  "             =====                                                  ",
-  "                            o o o                     y             ",
-  "                          =========             ==========          ",
-  "      o                                    o o                      ",
-  "    =====            o o o             =========                 o  ",
-  "                  =========                                   ===== ",
-  "  P        C                       R                        C     X ",
-  "#######    ############    ###################    ##################",
-  "#######    ############    ###################    ##################",
-  "#######    ############    ###################    ##################",
-  "#######    ############    ###################    ##################"
+  "                                                                                                                                                      ",
+  "                                                                                                                                                      ",
+  "                                                                                                                                                      ",
+  "                                                                                                                                                      ",
+  "                                                                                                                                                      ",
+  "                                                                                                                                                      ",
+  "                                                                                                                                                      ",
+  "                                                  y                                           h                                                       ",
+  "                          o o o o o o       =============           o o o o o o o       =============           o o o o o o o                         ",
+  "                        =============                             ===============                             ===============                         ",
+  "                                                                                                                                                      ",
+  "                                                                                                                                                      ",
+  "                                                                                                                                                      ",
+  "              ==    o o o o o                         o o o o o o                           o o o o o o                         o o o o o o o         ",
+  "                  ===========       o o o o o o     =============       o o o o o o o     =============       o o o o o o     ===============         ",
+  "           ==               o     =============             o         ===============             o         =============         o                   ",
+  "                                                                                                                                                      ",
+  "        ==                                                                                                                                        X   ",
+  "                          o    o                          o   o             R             C     o   o                           o   o#################",
+  "   P                    C               R                     ###S###############################                       R   C       ##################",
+  "################S##########    ############################   ###################################   ####S########################   ##################",
+  "###########################    ############################   ###################################   #############################   ##################",
+  "###########################    ############################   ###################################   #############################   ##################",
+  "###########################    ############################   ###################################   #############################   ##################"
   ]
 },
 {
@@ -509,6 +561,7 @@ const LEVELS = [
   ]
 }
 ];
+/* @@KONEC-LEVELS@@ */
 
 /* ============================= parser úrovně ============================ */
 function parseLevel(def) {
@@ -532,6 +585,7 @@ function parseLevel(def) {
         case "#": tile = "#"; break;
         case "=": tile = "="; break;
         case "^": tile = "^"; break;
+        case "S": tile = "S"; break;
         case "P": spawn = {x:px + TILE/2, y:py + TILE}; break;
         case "X": goal = {x:px, y:py - TILE + 8, w:TILE*1.6, h:TILE*1.6, t:0}; break;
         case "o": ents.push({k:"fish", x:px+TILE/2, y:py+TILE/2, r:13, t:rnd(0,6), dead:false}); fishTotal++; break;
@@ -596,6 +650,7 @@ const P = {
   MAXFALL: 950, ACC: 2000, MAX: 300,
   FRIC_G: 2600, FRIC_A: 500,
   JUMP: 690, JUMP2: 640, BOUNCE: 620,
+  SPRING: 1180,          // pružina vystřelí až o patro výš
   COYOTE: 0.10, BUFFER: 0.13
 };
 
@@ -605,7 +660,16 @@ function tileAt(cx, cy) {
   if (cx < 0 || cy < 0 || cx >= L.w || cy >= L.h) return " ";
   return L.grid[cy][cx];
 }
-function isSolid(c) { return c === "#"; }
+function isSolid(c) { return c === "#" || c === "S"; }   // S = odrazová pružina
+
+/* Kdy byla která pružina naposledy sešlápnutá — jen kvůli animaci stlačení. */
+const springT = {};
+function updateSprings(dt) {
+  for (const k in springT) {
+    springT[k] += dt;
+    if (springT[k] > 0.45) delete springT[k];
+  }
+}
 
 /* ============================== pohyb ================================== */
 function moveAndCollide(e, dt) {
@@ -643,7 +707,16 @@ function moveAndCollide(e, dt) {
         const c = tileAt(cx,cy);
         const ty = cy*TILE;
         if (isSolid(c)) {
-          if (e.vy > 0) { e.y = ty; e.vy = 0; e.onGround = true; }
+          if (e.vy > 0) {
+            e.y = ty;
+            if (c === "S" && e === player) {        // pružina: vystřelí o patro výš
+              e.vy = -P.SPRING; e.jumps = 0; e.squash = 0.7; e.flip = 1;
+              springT[cy * L.w + cx] = 0.001;       // stlačení pružiny se dokreslí
+              Snd.spring();
+              ring(e.x, e.y, "rgba(255,214,102,.95)", 46, 0.4);
+              puff(e.x, e.y, 8, "#ffe9a8", 130, 90);
+            } else { e.vy = 0; e.onGround = true; }
+          }
           else if (e.vy < 0) { e.y = ty + TILE + e.h; e.vy = 0; }
         } else if (c === "=") {
           if (e.vy > 0 && prevBottom <= ty + 2) { e.y = ty; e.vy = 0; e.onGround = true; }
@@ -1341,6 +1414,11 @@ for (let i = 0; i < 9; i++) clouds.push({x:rnd(0,2400), y:rnd(30,220), s:rnd(0.6
 
 function drawBackground(cam, theme, t) {
   const sky = SKY[theme] || SKY.day;
+  /* Kulisy byly přilepené ke spodku obrazovky. Ve vysokých úrovních to
+     vypadalo, že kopce jedou s kamerou nahoru. `vy` říká, o kolik je dno
+     úrovně pod spodním okrajem, a každá vrstva se podle své vzdálenosti
+     posune o zlomek toho.                                                */
+  const vy = (game.lvl ? game.lvl.ph : VH) - cam.y - VH;
   const grd = g.createLinearGradient(0,0,0,VH);
   grd.addColorStop(0, sky[0]); grd.addColorStop(1, sky[1]);
   g.fillStyle = grd; g.fillRect(0,0,VW,VH);
@@ -1349,14 +1427,14 @@ function drawBackground(cam, theme, t) {
     for (const s of stars) {
       g.globalAlpha = 0.4 + Math.sin(t*2 + s.p)*0.35;
       g.fillStyle = "#fff";
-      g.beginPath(); g.arc(s.x - cam.x*0.05 % VW, s.y, s.r, 0, 7); g.fill();
+      g.beginPath(); g.arc(s.x - cam.x*0.05 % VW, s.y + vy*0.05, s.r, 0, 7); g.fill();
     }
     g.globalAlpha = 1;
     // měsíc
     g.fillStyle = "#fff6d8";
-    g.beginPath(); g.arc(VW-140 - cam.x*0.03, 90, 42, 0, 7); g.fill();
+    g.beginPath(); g.arc(VW-140 - cam.x*0.03, 90 + vy*0.08, 42, 0, 7); g.fill();
     g.fillStyle = sky[0];
-    g.beginPath(); g.arc(VW-158 - cam.x*0.03, 78, 38, 0, 7); g.fill();
+    g.beginPath(); g.arc(VW-158 - cam.x*0.03, 78 + vy*0.08, 38, 0, 7); g.fill();
   } else if (theme === "room") {
     // tapeta
     g.globalAlpha = 0.35;
@@ -1365,30 +1443,30 @@ function drawBackground(cam, theme, t) {
     }
     g.globalAlpha = 1;
     // okno
-    const wx = 620 - cam.x*0.35;
-    g.fillStyle = "#8ec7e8"; roundRect(wx, 70, 220, 170, 8); g.fill();
+    const wx = 620 - cam.x*0.35, wy = 70 + vy*0.3;
+    g.fillStyle = "#8ec7e8"; roundRect(wx, wy, 220, 170, 8); g.fill();
     g.strokeStyle = "#fff"; g.lineWidth = 8; g.stroke();
-    g.beginPath(); g.moveTo(wx+110, 70); g.lineTo(wx+110, 240);
-    g.moveTo(wx, 155); g.lineTo(wx+220, 155); g.stroke();
+    g.beginPath(); g.moveTo(wx+110, wy); g.lineTo(wx+110, wy+170);
+    g.moveTo(wx, wy+85); g.lineTo(wx+220, wy+85); g.stroke();
     // obraz s rybou
-    const px2 = 200 - cam.x*0.35;
-    g.fillStyle = "#c99a63"; roundRect(px2, 90, 130, 100, 6); g.fill();
-    g.fillStyle = "#eaf6ff"; roundRect(px2+8, 98, 114, 84, 4); g.fill();
-    g.save(); g.translate(px2+65, 140); g.scale(1.3,1.3); drawFish(0,0,t*0.5); g.restore();
+    const px2 = 200 - cam.x*0.35, py3 = 90 + vy*0.3;
+    g.fillStyle = "#c99a63"; roundRect(px2, py3, 130, 100, 6); g.fill();
+    g.fillStyle = "#eaf6ff"; roundRect(px2+8, py3+8, 114, 84, 4); g.fill();
+    g.save(); g.translate(px2+65, py3+50); g.scale(1.3,1.3); drawFish(0,0,t*0.5); g.restore();
   } else {
     if (theme === "sunset") {
       g.fillStyle = "rgba(255,240,180,.85)";
-      g.beginPath(); g.arc(760 - cam.x*0.04, 150, 60, 0, 7); g.fill();
+      g.beginPath(); g.arc(760 - cam.x*0.04, 150 + vy*0.1, 60, 0, 7); g.fill();
     } else {
       g.fillStyle = "rgba(255,250,190,.9)";
-      g.beginPath(); g.arc(830 - cam.x*0.04, 90, 46, 0, 7); g.fill();
+      g.beginPath(); g.arc(830 - cam.x*0.04, 90 + vy*0.1, 46, 0, 7); g.fill();
     }
     // mraky
     for (const c of clouds) {
       const x = ((c.x - cam.x*0.18 - t*c.sp) % (VW+500) + VW+500) % (VW+500) - 250;
       g.globalAlpha = 0.85;
       g.fillStyle = theme === "sunset" ? "#ffe3d0" : "#ffffff";
-      g.save(); g.translate(x, c.y); g.scale(c.s, c.s);
+      g.save(); g.translate(x, c.y + vy*0.18); g.scale(c.s, c.s);
       g.beginPath();
       g.arc(0,0,22,0,7); g.arc(24,-8,26,0,7); g.arc(52,0,20,0,7);
       g.rect(0,-2,52,22); g.fill();
@@ -1404,20 +1482,21 @@ function drawBackground(cam, theme, t) {
       const off = -(cam.x * par) % 420;
       g.fillStyle = hillCol[layer];
       g.beginPath();
-      g.moveTo(-100, VH);
+      const zaklad = VH - 120 - layer*40 + vy*(0.30 + layer*0.16);
+      g.moveTo(-100, VH + 400);
       for (let x = -100; x < VW + 460; x += 20) {
-        const yy = VH - 120 - layer*40 - Math.sin((x + off + layer*180)/130) * (40 + layer*18);
+        const yy = zaklad - Math.sin((x + off + layer*180)/130) * (40 + layer*18);
         g.lineTo(x + off % 420, yy);
       }
-      g.lineTo(VW+460, VH); g.closePath(); g.fill();
+      g.lineTo(VW+460, VH + 400); g.closePath(); g.fill();
     }
     if (theme === "forest") {
       // stromy v pozadí
       for (let i = 0; i < 14; i++) {
         const bx = (i*230 - cam.x*0.5) % (VW+460);
         const x = (bx + VW+460) % (VW+460) - 230;
-        const y = VH - 150;
-        g.fillStyle = "#4a3423"; g.fillRect(x-8, y, 16, 150);
+        const y = VH - 150 + vy*0.5;
+        g.fillStyle = "#4a3423"; g.fillRect(x-8, y, 16, 800);
         g.fillStyle = "#3f8a45";
         g.beginPath(); g.arc(x, y-20, 46, 0, 7); g.fill();
         g.beginPath(); g.arc(x-30, y+6, 32, 0, 7); g.fill();
@@ -1430,13 +1509,14 @@ function drawBackground(cam, theme, t) {
         const bx = (i*260 - cam.x*0.42) % (VW+520);
         const x = (bx + VW+520) % (VW+520) - 260;
         const hgt = 130 + (i%3)*60;
-        g.fillStyle = "#8b5f68"; g.fillRect(x, VH-hgt, 120, hgt);
+        const zy = VH - hgt + vy*0.45;
+        g.fillStyle = "#8b5f68"; g.fillRect(x, zy, 120, hgt + 500);
         g.fillStyle = "#b5747c";
-        g.beginPath(); g.moveTo(x-10, VH-hgt); g.lineTo(x+60, VH-hgt-40); g.lineTo(x+130, VH-hgt); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(x-10, zy); g.lineTo(x+60, zy-40); g.lineTo(x+130, zy); g.closePath(); g.fill();
         g.fillStyle = "rgba(255,225,150,.75)";
         for (let w = 0; w < 3; w++)
           for (let hh = 0; hh < Math.floor(hgt/55); hh++)
-            g.fillRect(x+14+w*36, VH-hgt+22+hh*52, 20, 24);
+            g.fillRect(x+14+w*36, zy+22+hh*52, 20, 24);
       }
     }
   }
@@ -1608,6 +1688,30 @@ function drawTiles(cam) {
           roundRect(x, y+11, TILE, 3, 1.5); g.fill();
         }
 
+      } else if (c === "S") {
+        // odrazová pružina — talířek na cívce, po sešlápnutí se stlačí
+        const st = springT[cy * L.w + cx];
+        const stlac = st !== undefined ? Math.max(0, 1 - st / 0.45) : 0;
+        // pružina je zapuštěná v zemi — talířek lícuje s povrchem
+        const talir = y + 2 + stlac * 12;
+        g.fillStyle = col.body;
+        g.fillRect(x, y, TILE + 1, TILE + 1);
+        g.strokeStyle = "#c9a227"; g.lineWidth = 3.2; g.lineCap = "round";
+        const zavitu = 3, dno = y + TILE - 2;
+        g.beginPath();
+        for (let i = 0; i <= zavitu * 12; i++) {
+          const u = i / (zavitu * 12);
+          const px2 = x + TILE/2 + Math.sin(u * Math.PI * 2 * zavitu) * (12 - u * 3);
+          const py2 = dno - u * (dno - talir - 6);
+          i ? g.lineTo(px2, py2) : g.moveTo(px2, py2);
+        }
+        g.stroke();
+        g.fillStyle = "#ffd166";
+        roundRect(x + 2, talir, TILE - 4, 9, 4); g.fill();
+        g.fillStyle = "#fff0bd";
+        roundRect(x + 5, talir + 2, TILE - 10, 3, 1.5); g.fill();
+        g.fillStyle = "rgba(180,130,20,.35)";
+        roundRect(x + 2, talir + 7, TILE - 4, 2.5, 1); g.fill();
       } else if (c === "^") {
         // trnitý keřík — musí zřetelně trčet NAD terén, ať je vidět, že píchá
         g.fillStyle = col.body;
@@ -1711,7 +1815,7 @@ function updatePlay(dt) {
       puff(player.x, player.y, 6, "#ffffff", 90, 120);
       Snd.jump();
       // mňouknutí při odrazu — pokaždé trošku jiné, ať to nezní stejně
-      if (Math.random() < CONFIG.mnoukaniPriSkoku) Snd.meow(rnd(0.92, 1.12), rnd(0.3, 0.38), 0.19);
+      if (Math.random() < CONFIG.mnoukaniPriSkoku) Snd.meow(rnd(1.22, 1.42), rnd(0.34, 0.42), 0.20);
     } else if (player.jumps === 1) {
       player.vy = -P.JUMP2; player.jumps = 2; player.buffer = 0;
       player.squash = 0.85;
@@ -1723,7 +1827,7 @@ function updatePlay(dt) {
       }
       Snd.jump2();
       // u dvojskoku krátké vysoké „mrň!“
-      if (CONFIG.mnoukaniPriSkoku > 0) Snd.meow(rnd(1.35, 1.55), 0.2, 0.13);
+      if (CONFIG.mnoukaniPriSkoku > 0) Snd.meow(rnd(1.65, 1.9), 0.16, 0.15);
     }
   }
   // Puštění mezerníku skok zkrátí — ale jen JEDNOU, v okamžiku puštění.
@@ -1757,6 +1861,7 @@ function updatePlay(dt) {
   if (player.carried) { player.x += player.carried.dx; player.y += player.carried.dy; }
 
   player.x = clamp(player.x, player.w/2, L.pw - player.w/2);
+  updateSprings(dt);
   updateCatAnim(player, dt);
   player.squash = lerp(player.squash, 1, dt*9);
   player.invuln = Math.max(0, player.invuln - dt);
@@ -1873,7 +1978,7 @@ function updatePlay(dt) {
       game.state = S.CLEAR; game.stateT = 0;
       game.totalTime += game.time;
       Music.stop(); Snd.win();
-      setTimeout(() => Snd.meow(1.15, 0.5, 0.22), 480);   // spokojené mňouknutí v krabici
+      setTimeout(() => Snd.meow(1.05, 0.9, 0.26), 480);   // spokojené mňouknutí v krabici
       heartBurst(gl.x + gl.w/2, gl.y, 14);
       try {
         const key = "mnau_best_" + game.levelIdx;
@@ -2022,6 +2127,7 @@ function drawMenu(t) {
   // výběr kabátku
   panel(VW/2-230, 244, 460, 76);
   textShadow("kabátek:  " + VARIANTS[variantIdx].name, VW/2, 272, 22, "#fff");
+  textShadow("hrdinka:  " + CONFIG.jmenoKocky, VW/2, 230, 18, "#ffd9e6");
   drawButton("coat-", VW/2-190, 258, 44, 34, "◀");
   drawButton("coat+", VW/2+146, 258, 44, 34, "▶");
   textShadow("(nebo šipky nahoru/dolů)", VW/2, 302, 13, "rgba(255,255,255,.55)");
@@ -2051,7 +2157,7 @@ function drawIntro() {
   const a = clamp(game.stateT*3, 0, 1);
   g.globalAlpha = a;
   panel(VW/2-320, VH/2-110, 640, 220);
-  textShadow("Úroveň " + (game.levelIdx+1), VW/2, VH/2-62, 22, "#ffd9e6");
+  textShadow(CONFIG.jmenoKocky + "   ·   úroveň " + (game.levelIdx+1), VW/2, VH/2-62, 22, "#ffd9e6");
   textShadow(game.lvl.name, VW/2, VH/2-14, 46, "#fff7e6");
   textShadow(game.lvl.hint, VW/2, VH/2+42, 16, "rgba(255,255,255,.85)");
   textShadow("ENTER / MEZERNÍK / klepnutí — jdeme!", VW/2, VH/2+82, 18, "#ffe98a");

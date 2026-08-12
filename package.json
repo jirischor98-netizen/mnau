@@ -15,7 +15,8 @@
     "dist:publish": "electron-builder --mac --arm64 --x64 --publish always",
     "test": "electron scripts/test-updater.js",
     "test:sound": "electron scripts/test-sound.js",
-    "test:live": "electron scripts/test-update-live.js"
+    "test:live": "electron scripts/test-update-live.js",
+    "levels": "python3 scripts/levels.py"
   },
   "mnau": {
     "owner": "jirischor98-netizen",
