@@ -70,21 +70,24 @@ jobs:
 
           Po instalaci macOS aplikaci napoprvé nepustí (není podepsaná od Apple) — stačí jít do *Nastavení systému → Soukromí a zabezpečení* a kliknout na **Přesto otevřít**. Dělá se to jen jednou, další aktualizace hry se stahují samy."
 
-      # Architektury po sobě, ne najednou — každý běh pak má jen jeden publikátor.
-      - name: Sestavit a vydat pro Apple Silicon
+      # Jeden build pro obě architektury (jsou v package.json) a BEZ publikování.
+      # Vlastní nahrávání dělá gh — electron-builder si totiž pouští publikátor
+      # pro každý cíl zvlášť, ty si navzájem přepisují a mažou stejně pojmenované
+      # soubory v releasu a část jich zmizí.
+      - name: Sestavit instalátory
         if: steps.v.outputs.vydat == 'ano'
-        run: npx electron-builder --mac --arm64 --publish always
+        run: npx electron-builder --mac --publish never
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # aplikace se nepodepisuje – Apple Developer účet nemáme
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
-      - name: Sestavit a vydat pro Intel
+      - name: Nahrát instalátory do releasu
         if: steps.v.outputs.vydat == 'ano'
-        run: npx electron-builder --mac --x64 --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: |
+          ls -la dist/*.dmg
+          gh release upload "v${{ steps.v.outputs.verze }}" dist/*.dmg --clobber
 
       # Bez téhle kontroly může projít zelený build s prázdným releasem.
       - name: Zkontrolovat, že jsou instalátory opravdu nahrané
@@ -107,5 +110,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete "v${{ steps.v.outputs.verze }}" --yes --cleanup-tag || true
-          git push --delete origin "v${{ steps.v.outputs.verze }}" || true
+          V="v${{ steps.v.outputs.verze }}"
+          gh release delete "$V" --yes --cleanup-tag 2>/dev/null || true
+          git push --delete origin "$V" 2>/dev/null || true
+          echo "Uklizeno — $V se příště zkusí vydat znovu."
