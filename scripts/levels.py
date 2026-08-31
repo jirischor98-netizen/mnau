@@ -252,18 +252,18 @@ def uroven1():
         u.set(x, h[x]-1, 'C')
 
     # --- podzemí pod prvním kopcem (povrch je tam v řádku 12)
-    u.podzemi(22, 39, 16, vstup=(24,26), vychod=(35,37))
-    u.rada(28, 20, 4, 2)
-    u.set(32, 19, 'y')
-    u.set(36, 21, 'S')                       # pružina vystřelí zpátky nahoru
+    #     Dno je schválně mělké: z pružiny na dně musí jít doskočit na povrch,
+    #     jinak je jeskyně past.
+    u.podzemi(22, 39, 16, vstup=(24,26), vychod=(35,37), podlaha=20)
+    u.rada(28, 19, 4, 2)
+    u.set(32, 18, 'y')
+    u.set(36, 21, 'S')     # zapuštěná do dna, aby se na ni dalo vejít, ne narazit
 
-    # --- podzemí pod druhým kopcem, delší a hlubší (povrch v řádku 7)
-    u.podzemi(78, 98, 12, vstup=(80,82), vychod=(94,96))
-    u.rada(84, 20, 6, 2)
-    u.plosina(85, 93, 17)                    # plošinka uvnitř jeskyně
-    u.rada(86, 16, 4, 2)
-    u.set(89, 15, 'h')
-    u.set(95, 21, 'S')
+    # --- podzemí pod druhým kopcem (povrch v řádku 7)
+    u.podzemi(79, 97, 11, vstup=(81,83), vychod=(94,96), podlaha=15)
+    u.rada(85, 14, 6, 2)
+    u.set(89, 13, 'h')
+    u.set(95, 16, 'S')     # taky v úrovni dna
 
     # --- povrch: rybičky po hřebenech a oblouky v údolích
     for x in range(28, 41, 2): u.set(x, h[x]-2, 'o')

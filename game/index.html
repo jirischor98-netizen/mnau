@@ -461,22 +461,22 @@ const LEVELS = [
   "                                                                                                                                                                          ",
   "                                                                                  o o o o o o o                                                                           ",
   "                                o o o o o                                                 C     o                                                                         ",
-  "                              ===========                                    /##   ###########  \                                                                         ",
-  "                                                                            /###   ###########   \                                                                        ",
-  "                                                                           /####   ###########   #\                                         o o o o                       ",
-  "                            o o o o o o                                   /#####   ###########   ##\                                      =========                       ",
-  "                                        o                                /######   ###########   ###\                                                                     ",
-  "                  /#####   ########   ##\                               /#####                     ##\                                                                    ",
-  "                 /######   ########   ###\                             /######                     ###\                                                                   ",
-  "                /#######   ########   ####\               o o o       /#######                     ####\              o o             C           R                       ",
-  "               /########   ########   #####\                         /########           h         #####\           o     o      /##S###################X                 ",
-  "              /#######                  ####\           o       o   /#########        o o o o      ######\        o         o   /########################\                ",
-  "             /########                  #####\                     /##########       =========     #######R                    /##########################\               ",
-  "            /#########                  ######\       o           o###########                     ########\    o             o############################\              ",
-  "   P      C/##########          y       #######\R                /############                     #########\                /############################################",
-  "######################      o o o o     ##################S###################      o o o o o o    #####################S#################################################",
-  "######################              S   ######################################                 S   #######################################################################",
-  "######################                  ######################################                     #######################################################################",
+  "                              ===========                                    /###   ##########  \                                                                         ",
+  "                                                                            /####   ##########   \                                                                        ",
+  "                                                                           /#####   ##########   #\                                         o o o o                       ",
+  "                            o o o o o o                                   /######   ##########   ##\                                      =========                       ",
+  "                                        o                                /#####                   ##\                                                                     ",
+  "                  /#####   ########   ##\                               /######                   ###\                                                                    ",
+  "                 /######   ########   ###\                             /#######          h        ####\                                                                   ",
+  "                /#######   ########   ####\               o o o       /########      o o o o o o  #####\              o o             C           R                       ",
+  "               /########   ########   #####\                         /#########                   ######\           o     o      /##S###################X                 ",
+  "              /#######                  ####\           o       o   /##########################S#########\        o         o   /########################\                ",
+  "             /########                  #####\                     /######################################R                    /##########################\               ",
+  "            /#########          y       ######\       o           o########################################\    o             o############################\              ",
+  "   P      C/##########      o o o o     #######\R                /##########################################\                /############################################",
+  "######################                  ##################S#############################################################S#################################################",
+  "####################################S#####################################################################################################################################",
+  "##########################################################################################################################################################################",
   "##########################################################################################################################################################################"
   ]
 },
@@ -603,7 +603,20 @@ function parseLevel(def) {
     }
     grid.push(row);
   }
-  return { name:def.name, theme:def.theme, hint:def.hint, grid, w, h,
+  // Které prázdné dlaždice jsou pod zemí? Bez toho by se ve vyhloubené
+  // jeskyni koukalo na oblohu a mraky — a podzemí by vypadalo jako okno ven.
+  const podzemi = [];
+  for (let y = 0; y < h; y++) podzemi.push(new Array(w).fill(false));
+  for (let x = 0; x < w; x++) {
+    let podPovrchem = false;
+    for (let y = 0; y < h; y++) {
+      const c = grid[y][x];
+      if (c === "#" || c === "/" || c === "\\" ) podPovrchem = true;
+      else if (podPovrchem && c === " ") podzemi[y][x] = true;
+    }
+  }
+
+  return { name:def.name, theme:def.theme, hint:def.hint, grid, podzemi, w, h,
            pw:w*TILE, ph:h*TILE, ents, spawn, goal, fishTotal };
 }
 
@@ -652,7 +665,7 @@ const P = {
   MAXFALL: 950, ACC: 2000, MAX: 300,
   FRIC_G: 2600, FRIC_A: 500,
   JUMP: 690, JUMP2: 640, BOUNCE: 620,
-  SPRING: 1180,          // pružina vystřelí až o patro výš
+  SPRING: 1320,          // pružina vystřelí až o patro výš
   COYOTE: 0.10, BUFFER: 0.13
 };
 
@@ -726,6 +739,7 @@ function moveAndCollide(e, dt) {
             e.y = ty;
             if (c === "S" && e === player) {        // pružina: vystřelí o patro výš
               e.vy = -P.SPRING; e.jumps = 0; e.squash = 0.7; e.flip = 1;
+              e.springFly = true;      // dokud stoupá, platí lehká gravitace
               springT[cy * L.w + cx] = 0.001;       // stlačení pružiny se dokreslí
               Snd.spring();
               ring(e.x, e.y, "rgba(255,214,102,.95)", 46, 0.4);
@@ -1432,7 +1446,7 @@ const SKY = {
   night:  ["#1e2a5a", "#5a4a86"]
 };
 const GROUND = {
-  day:    { top:"#7ec850", top2:"#68b23f", body:"#a9744f", body2:"#8f5f3f" },
+  day:    { top:"#7ec850", top2:"#68b23f", body:"#a9744f", body2:"#8f5f3f", cave:"#4a3226" },
   sunset: { top:"#e07a6e", top2:"#c9645a", body:"#9c5a52", body2:"#83483f" },
   forest: { top:"#5aa84b", top2:"#4b8f3d", body:"#6b4a34", body2:"#563a28" },
   room:   { top:"#cf9a5f", top2:"#b7834c", body:"#96683b", body2:"#7c5530" },
@@ -1572,6 +1586,28 @@ function drawTiles(cam) {
   const y0 = Math.max(0, Math.floor(cam.y / TILE) - 1);
   const y1 = Math.min(L.h - 1, Math.floor((cam.y + VH) / TILE) + 1);
 
+  // --- pozadí jeskyní: skála místo oblohy
+  for (let cy = y0; cy <= y1; cy++) {
+    for (let cx = x0; cx <= x1; cx++) {
+      if (!L.podzemi[cy][cx]) continue;
+      const x = cx*TILE - cam.x, y = cy*TILE - cam.y;
+      g.fillStyle = col.cave || "#3a2a20";
+      g.fillRect(x, y, TILE+1, TILE+1);
+      // náznak horniny
+      if (((cx*5 + cy*11) % 4) === 0) {
+        g.fillStyle = "rgba(0,0,0,.16)";
+        g.beginPath(); g.ellipse(x + 12 + (cx%3)*9, y + 14 + (cy%3)*8, 7, 4.5, (cx%4)*0.5, 0, 7); g.fill();
+      }
+      // pod stropem doznívá světlo shora
+      if (!L.podzemi[cy-1] || !L.podzemi[cy-1][cx]) {
+        const sv = g.createLinearGradient(0, y, 0, y + TILE*1.6);
+        sv.addColorStop(0, "rgba(255,240,200,.20)");
+        sv.addColorStop(1, "rgba(255,240,200,0)");
+        g.fillStyle = sv; g.fillRect(x, y, TILE+1, TILE*1.6);
+      }
+    }
+  }
+
   for (let cy = y0; cy <= y1; cy++) {
     for (let cx = x0; cx <= x1; cx++) {
       const c = L.grid[cy][cx];
@@ -1583,7 +1619,9 @@ function drawTiles(cam) {
         // pod svahem se travnatý povrch nekreslí — jinak z hladkého kopce
         // vykukují římsy po jednotlivých dlaždicích
         const nadDlazdice = tileAt(cx, cy-1);
-        const openTop   = !isSolid(nadDlazdice) && !isSvah(nadDlazdice);
+        // v jeskyni tráva neroste — nad dlaždicí musí být obloha, ne podzemí
+        const podZemi = cy > 0 && L.podzemi[cy-1][cx];
+        const openTop   = !isSolid(nadDlazdice) && !isSvah(nadDlazdice) && !podZemi;
         const openLeft  = !isSolid(tileAt(cx-1, cy));
         const openRight = !isSolid(tileAt(cx+1, cy));
 
@@ -1757,8 +1795,11 @@ function drawTiles(cam) {
         const stlac = st !== undefined ? Math.max(0, 1 - st / 0.45) : 0;
         // pružina je zapuštěná v zemi — talířek lícuje s povrchem
         const talir = y + 2 + stlac * 12;
-        g.fillStyle = col.body;
-        g.fillRect(x, y, TILE + 1, TILE + 1);
+        // podstavec místo bloku hlíny — pružina stojí i uprostřed jeskyně
+        g.fillStyle = "#6b6070";
+        roundRect(x + 5, y + TILE - 9, TILE - 10, 9, 3); g.fill();
+        g.fillStyle = "#8a7d92";
+        roundRect(x + 7, y + TILE - 8, TILE - 14, 3, 1.5); g.fill();
         g.strokeStyle = "#c9a227"; g.lineWidth = 3.2; g.lineCap = "round";
         const zavitu = 3, dno = y + TILE - 2;
         g.beginPath();
@@ -1769,12 +1810,17 @@ function drawTiles(cam) {
           i ? g.lineTo(px2, py2) : g.moveTo(px2, py2);
         }
         g.stroke();
-        g.fillStyle = "#ffd166";
-        roundRect(x + 2, talir, TILE - 4, 9, 4); g.fill();
-        g.fillStyle = "#fff0bd";
-        roundRect(x + 5, talir + 2, TILE - 10, 3, 1.5); g.fill();
-        g.fillStyle = "rgba(180,130,20,.35)";
-        roundRect(x + 2, talir + 7, TILE - 4, 2.5, 1); g.fill();
+        g.fillStyle = "#e0567f";
+        roundRect(x + 1, talir, TILE - 2, 10, 4); g.fill();
+        g.fillStyle = "#fff";
+        for (let i = 0; i < 3; i++) roundRect(x + 5 + i*11, talir + 1.5, 5, 7, 2), g.fill();
+        g.fillStyle = "rgba(255,255,255,.55)";
+        roundRect(x + 4, talir + 1, TILE - 8, 2, 1); g.fill();
+        // šipky nahoru, ať je jasné, k čemu to je
+        g.fillStyle = "rgba(255,255,255,.85)";
+        g.beginPath();
+        g.moveTo(x + TILE/2, talir - 7); g.lineTo(x + TILE/2 - 5, talir - 1);
+        g.lineTo(x + TILE/2 + 5, talir - 1); g.closePath(); g.fill();
       } else if (c === "^") {
         // trnitý keřík — musí zřetelně trčet NAD terén, ať je vidět, že píchá
         g.fillStyle = col.body;
@@ -1901,8 +1947,11 @@ function updatePlay(dt) {
   player.jumpHeld = drziSkok;
 
   // ---------- gravitace
+  if (player.vy >= 0) player.springFly = false;             // vrchol letu z pružiny
   let grav = P.GRAV;
-  if (player.vy < 0 && drziSkok) grav = P.GRAV_UP;          // stoupání s drženým skokem
+  // Výška odrazu od pružiny nesmí záviset na tom, jestli hráč zrovna drží
+  // mezerník — jinak se z hluboké jeskyně nedá vyskočit ven.
+  if (player.vy < 0 && (drziSkok || player.springFly)) grav = P.GRAV_UP;
   if (Math.abs(player.vy) < P.APEX_VY) grav = P.GRAV_APEX;  // zavěšení ve vrcholu
   player.vy = Math.min(player.vy + grav*dt, P.MAXFALL);
 
