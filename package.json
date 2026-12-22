@@ -18,7 +18,9 @@
     "test:live": "electron scripts/test-update-live.js",
     "levels": "python3 scripts/levels.py",
     "test:urovne": "electron scripts/test-urovne.js",
-    "test:pruziny": "electron scripts/test-pruziny.js"
+    "test:pruziny": "electron scripts/test-pruziny.js",
+    "test:obrazovky": "electron scripts/test-obrazovky.js",
+    "test:vse": "node scripts/test-vse.mjs"
   },
   "mnau": {
     "owner": "jirischor98-netizen",

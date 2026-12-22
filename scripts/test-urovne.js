@@ -1,12 +1,10 @@
 "use strict";
 /**
- * Projde bot všech šest úrovní?  npm run test:urovne
+ * Projde bot všechny úrovně?  npm run test:urovne
  * Běží doprava a skáče přes díry, trní a nepřátele — ověřuje, že každá
  * úroveň jde dohrát a že se nikde nedá zaseknout.
  */
-const { app, BrowserWindow } = require("electron");
-const path = require("node:path"), fs = require("node:fs"), os = require("node:os");
-app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "mnau-bot-")));
+const { test } = require("./okno.js");
 
 const BOT = String.raw`// bot: běží doprava, skáče před dírou, trním, zdí a nepřítelem; z jeskyně ho vynese pružina
 window.bot=(L,seed)=>{ let q=seed;const mr=Math.random;Math.random=()=>{q=(q*16807)%2147483647;return q/2147483647};
@@ -24,17 +22,12 @@ window.bot=(L,seed)=>{ let q=seed;const mr=Math.random;Math.random=()=>{q=(q*168
  keys.ArrowRight=keys.Space=false;Math.random=mr;const r=[game.state===4?'CIL':'ZASEK@'+Math.round(player.x/40)+','+Math.round(player.y/40),game.time.toFixed(0)+'s','ryb '+game.vLevelu+'/'+game.fishTotal,'zasahy@'+pady.join(','),'smrti '+smrti,'v '+Math.round(maxv)].join(' ');game.state=0;return r};
 `;
 
-app.whenReady().then(async () => {
-  const jedna = async i => {
-    const w = new BrowserWindow({ show: false, webPreferences: { backgroundThrottling: false, partition: "bot" + i } });
-    await w.loadFile(path.join(__dirname, "..", "game", "index.html"));
-    await w.webContents.executeJavaScript("window.requestAnimationFrame = () => 0; Snd.muted = true;" + BOT + ";0");
-    const out = [];
-    for (const seed of [11, 222]) out.push(await w.webContents.executeJavaScript(`bot(${i}, ${seed})`));
-    return out;
-  };
-  const vse = await Promise.all([0, 1, 2, 3, 4, 5].map(jedna));
-  let chyb = 0;
-  vse.forEach((v, i) => v.forEach(r => { const ok = r.startsWith("CIL"); if (!ok) chyb++; console.log((ok ? "✓" : "✗") + ` úroveň ${i + 1}: ${r}`); }));
-  app.exit(chyb ? 1 : 0);
-}).catch(e => { console.error(e); app.exit(1); });
+test(async otevri => {
+  const pocet = await (await otevri())("LEVELS.length");
+  // každá úroveň ve svém okně, ať běží souběžně
+  const vse = await Promise.all([...Array(pocet).keys()].map(async i => {
+    const js = await otevri(); await js(BOT + ";0");
+    return [await js(`bot(${i}, 11)`), await js(`bot(${i}, 222)`)];
+  }));
+  return vse.flatMap((v, i) => v.map(r => [r.startsWith("CIL"), `úroveň ${i + 1}: ${r}`]));
+});

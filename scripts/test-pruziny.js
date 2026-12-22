@@ -1,21 +1,19 @@
 "use strict";
 /**
- * Přejde kočka po zemi přes každou pružinu?  npm run test:pruziny
- * Zkouší chůzi i rozběh, zleva i zprava a s různým krokem, aby na pružinu
- * došlápla pokaždé jinak. Musí ji to vystřelit a nesmí skončit v zemi.
+ * Fungují pružiny?  npm run test:pruziny
+ * 1) Kočka přes každou přejde chůzí i během, zleva i zprava a s různým
+ *    krokem. Musí ji to vystřelit a nesmí skončit zaseknutá v zemi.
+ * 2) Z každé jeskyně ji pružina vynese ven aspoň na jednu stranu.
  */
-const { app, BrowserWindow } = require("electron");
-const path = require("node:path"), fs = require("node:fs"), os = require("node:os");
-app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "mnau-pruziny-")));
+const { test } = require("./okno.js");
 
-const TEST = String.raw`(() => {
-  requestAnimationFrame = () => 0; Snd.muted = true;
+const PRECHOD = String.raw`(() => {
   const chyby = []; let n = 0;
   const vZemi = () => { const x = Math.floor(player.x/TILE); return tileAt(x, Math.floor((player.y-6)/TILE)) === "#" || tileAt(x, Math.floor((player.y-28)/TILE)) === "#"; };
   for (let L = 0; L < LEVELS.length; L++) {
-    loadLevel(L, false);
+    loadLevel(L, false); game.state = S.PLAY; game.lvl.ents = [];
     for (const p of [...game.lvl.pruziny]) for (const m of [-1, 1]) for (const v of [60, 180, 300, 450]) for (const posun of [0, .7, 1.9, 3.1]) {
-      loadLevel(L, false); game.state = S.PLAY; game.lvl.ents = [];
+      respawn(true);
       player.x = p.x + 20 - m*(38 + posun); player.y = p.y; player.onGround = true; player.facing = m;
       let odraz = false, zem = false;
       for (let i = 0; i < 200; i++) {
@@ -33,11 +31,29 @@ const TEST = String.raw`(() => {
   return { n, chyby };
 })()`;
 
-app.whenReady().then(async () => {
-  const w = new BrowserWindow({ show: false });
-  await w.loadFile(path.join(__dirname, "..", "game", "index.html"));
-  const { n, chyby } = await w.webContents.executeJavaScript(TEST);
-  for (const c of chyby.slice(0, 8)) console.log("✗ " + c);
-  console.log((chyby.length ? "✗ " : "✓ ") + (n - chyby.length) + " z " + n + " přechodů přes pružinu v pořádku");
-  app.exit(chyby.length ? 1 : 0);
+const JESKYNE = String.raw`(() => {
+  const chyby = []; let n = 0;
+  for (let L = 0; L < LEVELS.length; L++) {
+    loadLevel(L, false); game.state = S.PLAY; game.lvl.ents = [];
+    for (const p of game.lvl.pruziny) {
+      if (!game.lvl.stena[p.y/TILE-1][p.x/TILE]) continue;      // tahle je venku
+      let ven = false;
+      for (const m of [-1, 1]) {
+        respawn(true); player.x = p.x + 20; player.y = p.y - 2; player.onGround = false;
+        for (let i = 0, vrchol = false; i < 1400; i++) {
+          if (player.vy >= 0 && i > 30) vrchol = true;
+          keys.ArrowLeft = vrchol && m < 0; keys.ArrowRight = vrchol && m > 0;
+          updatePlay(1/120);
+          if (vrchol && player.onGround) { ven = ven || player.y < p.y - 100; break; }
+        }
+      }
+      n++; if (!ven) chyby.push("úroveň " + (L+1) + " x=" + p.x/TILE + ": z jeskyně se nedá ven");
+    }
+  }
+  return { n, chyby };
+})()`;
+
+test(async otevri => {
+  const vysledek = async (kod, co) => { const { n, chyby } = await (await otevri())(kod); return [...chyby.slice(0, 8).map(c => [false, c]), [!chyby.length, `${n - chyby.length} z ${n} ${co}`]]; };
+  return (await Promise.all([vysledek(PRECHOD, "přechodů přes pružinu v pořádku"), vysledek(JESKYNE, "jeskyní má cestu ven")])).flat();
 });

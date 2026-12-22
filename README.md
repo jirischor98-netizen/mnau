@@ -63,6 +63,7 @@ Příběh: někdo vzal Haničce krabici a ona jde po stopách.
 ```bash
 npm install        # jednou
 npm start          # spustit aplikaci
+npm run test:vse   # všechny místní testy najednou (pár vteřin) — před každým vydáním
 npm test           # testy aktualizačního mechanismu (27 testů, podvržená síť)
 npm run test:live  # ostrý test: opravdu stáhne hru z GitHubu a ověří ji
 npm run test:sound # změří mňouknutí (spektrum musí udělat oblouk)
@@ -76,8 +77,8 @@ soubor, takže by v CI náhodně selhával. Pouštěj ho ručně po vydání, kd
 chceš být jistý, že aktualizace opravdu dojde až na disk:
 
 ```bash
-npm run release:game && git add -A && git commit -m "hra 1.3.0" && git push
-sleep 60 && npm run test:live
+npm run release:game && git add -A && git commit -m "Nová verze hry" && git push
+sleep 320 && npm run test:live
 ```
 
 Hra samotná je **jeden soubor** [`game/index.html`](game/index.html) — čisté
@@ -92,6 +93,8 @@ game/version.json    verze hry
 src/main.js          Electron: okno, menu, spouštění aktualizací
 src/preload.js       most k aplikaci + bublina s oznámením
 src/updater.js       stahování a ověřování aktualizací
+scripts/levels.py    generátor úrovní
+scripts/okno.js      společný základ testů
 release/manifest.json  co je aktuálně vydané (generované)
 ```
 

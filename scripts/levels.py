@@ -3,7 +3,7 @@
 """
 Generátor úrovní.  Spouštět:  npm run levels
 
-Úrovně jsou dlouhé (150–240 dlaždic) a vysoké (24 dlaždic = skoro dvě
+Úrovně jsou dlouhé (430–800 dlaždic) a vysoké (34 dlaždic = dvě a půl
 obrazovky), takže ručně psát je jako textové řádky nejde. Tady se skládají
 z funkcí — podlaha, plošina, schody, oblouk rybiček — a skript z nich vyrobí
 znakové řádky a vloží je rovnou do game/index.html mezi značky.
@@ -75,52 +75,7 @@ class Uroven:
         y = self.vysky[x]
         self.set(x, y, 'S')
 
-    def naZem(self, x, ch):
-        """Postaví znak na skutečný povrch v daném sloupci."""
-        if x not in self.profil:
-            raise ValueError(f"na x={x} není zem, nelze postavit '{ch}'")
-        self.set(x, self.profil[x] - 1, ch)
-
     # ------------------------------------------------------- terén
-    def teren(self, body):
-        """
-        Postaví povrch podle kontrolních bodů [(x, řádek), …]. Mezi nimi
-        stoupá/klesá po jedné dlaždici a každý přechod dostane šikmý svah,
-        takže z kopce je opravdu kopec, ne schodiště.
-        """
-        # 1) výška pro každý sloupec.
-        #    Klíčové: v úseku stoupání se mění o JEDNU dlaždici na sloupec.
-        #    Kdyby se změna rozprostřela (třeba 8 dlaždic na 14 sloupců),
-        #    střídal by se svah s rovinkou a z kopce by bylo schodiště
-        #    se zkosenými hranami. Takhle vznikne souvislý svah a za ním
-        #    plošina až k dalšímu kontrolnímu bodu.
-        h = [None] * self.sirka
-        akt = body[0][1]
-        for (xa, ya), (xb, yb) in zip(body, body[1:]):
-            for x in range(xa, min(xb, self.sirka - 1) + 1):
-                if   akt < yb: akt += 1
-                elif akt > yb: akt -= 1
-                h[x] = akt
-        posl = akt
-        for x in range(self.sirka):
-            if h[x] is None: h[x] = posl
-
-        # 2) zemina a profil
-        for x in range(self.sirka):
-            for y in range(h[x], TILE_H):
-                self.set(x, y, '#')
-            self.profil[x] = h[x]
-
-        # 3) svahy do přechodů
-        for x in range(self.sirka - 1):
-            if h[x+1] == h[x] - 1:                     # stoupá doprava
-                self.set(x, h[x] - 1, '/')
-                self.profil[x] = h[x] - 1
-            elif h[x+1] == h[x] + 1:                   # klesá doprava
-                self.set(x + 1, h[x], '\\')
-        self.vysky = h
-        return h
-
     def zVysek(self, h):
         """Terén z hotového seznamu výšek (řádek povrchu pro každý sloupec)."""
         assert len(h) == self.sirka and min(h) >= 2 and max(h) <= TILE_H-2, (min(h), max(h))
@@ -195,10 +150,6 @@ class Uroven:
         """Postaví věc na povrch, případně kousek vedle na rovinu."""
         x = self.rovina(x)
         self.set(x, self.vysky[x] - 1, ch)
-
-    def bodlaky(self, x0, x1, y):
-        for x in range(x0, x1 + 1):
-            self.set(x, y, '^')
 
     # ------------------------------------------------------------ výstup
     def radky(self):

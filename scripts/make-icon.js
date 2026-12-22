@@ -3,12 +3,10 @@
  * Vykreslí ikonu aplikace (1024×1024 PNG) do build/icon.png:  npm run icon
  * Kočku si půjčuje přímo ze hry, takže ikona vždycky odpovídá jejímu modelu.
  */
-const { app, BrowserWindow } = require("electron");
-const fs = require("node:fs"), path = require("node:path"), os = require("node:os");
-app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "mnau-ikona-")));
+const fs = require("node:fs"), path = require("node:path");
+const { app, otevri } = require("./okno.js");
 
 const KOD = String.raw`(() => {
-  requestAnimationFrame = () => 0;
   return platno(1024, 1024, 1, () => {
     // čtverec s okrajem a zaoblením podle zvyklostí macOS
     g.save(); g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 26; g.shadowOffsetY = 12;
@@ -27,9 +25,7 @@ const KOD = String.raw`(() => {
 })()`;
 
 app.whenReady().then(async () => {
-  const w = new BrowserWindow({ show: false });
-  await w.loadFile(path.join(__dirname, "..", "game", "index.html"));
-  const url = await w.webContents.executeJavaScript(KOD);
+  const url = await (await otevri())(KOD);
   const cil = path.join(__dirname, "..", "build", "icon.png");
   fs.writeFileSync(cil, Buffer.from(url.split(",")[1], "base64"));
   console.log("✓ build/icon.png");
