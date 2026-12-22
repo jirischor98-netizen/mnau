@@ -50,7 +50,8 @@ robotickým vysavačům, žabákům, včelkám a trní — a na konci každé ú
 - Když dojdou srdíčka, hra pokračuje od posledního polštářku. Prohrát nejde.
 
 Kdo drží směr, rozběhne se. Za úroveň jsou až tři tlapky: za krabici, za dost
-rybiček a za průchod bez zásahu. Postup se ukládá a úrovně jde vybírat v menu.
+rybiček a za průchod bez zásahu. V hlavním menu jde kočku myší drbat (hlavu a záda
+ano, břicho ne). Postup se ukládá a úrovně jde vybírat v menu.
 
 Příběh: někdo vzal Haničce krabici a ona jde po stopách.
 
