@@ -56,7 +56,6 @@
    ⚙️  NASTAVENÍ — tady si klidně přepiš jméno a vzkaz na konci hry
    ========================================================================= */
 const CONFIG = {
-  jmenoHry:    "Mňau!",
   jmenoKocky:  "Hanička Kočičková",             // hrdinka; jméno se objeví v menu i na konci
   podtitul:    "případ ztracené krabice",
   proKoho:     "",                               // když se vyplní, přidá se za podtitul
@@ -3018,21 +3017,39 @@ const HLASKY = {
 };
 const hlaska = (druh, i) => HLASKY[druh][Math.abs(i)%HLASKY[druh].length];
 
-/** Název hry vystříhaný z barevných papírů: první písmeno má uši, vykřičník je ryba. */
-function drawLogo(x, y, size, t) {
-  const pism = [...CONFIG.jmenoHry], barvy = ["#f4527f","#ffb52e","#46b5a5","#7b6bd6","#f07a3c"];
-  g.font = size + "px " + PISMO_NAD; const w = pism.map(c => c === "!" ? size*.42 : g.measureText(c).width + size*.06); let cx = x - w.reduce((a,b) => a+b)/2;
-  pism.forEach((c, i) => {
-    const r = [-.09,.05,-.03,.07,.12][i%5], dy = Math.sin(t*1.6 + i*.9)*3 + [4,-3,2,-2,0][i%5];
-    g.save(); g.translate(cx + w[i]/2, y + dy); g.rotate(r + Math.sin(t*1.1+i)*.015); g.lineJoin = "round";
-    if (c === "!") { g.rotate(-Math.PI/2 + .1); g.scale(size/33, size/33); drawFish(3, 0, 0); g.restore(); cx += w[i]; return; }
-    g.textAlign = "center"; g.textBaseline = "middle"; g.font = size + "px " + PISMO_NAD;
-    const usi = () => { g.beginPath(); for (const m of [-1,1]) { const q = size*.30*m; g.moveTo(q-size*.15,-size*.34); g.lineTo(q+m*size*.07,-size*.62); g.lineTo(q+size*.15,-size*.34); g.closePath(); } };
-    g.strokeStyle = "rgba(45,20,30,.35)"; g.lineWidth = size*.2; g.strokeText(c, 2, size*.07); if (!i) { usi(); g.stroke(); }
-    g.strokeStyle = "#fff9ef"; g.lineWidth = size*.18; g.strokeText(c, 0, 0); if (!i) { usi(); g.stroke(); }
-    g.fillStyle = barvy[i%5]; if (!i) { usi(); g.fill(); } g.fillText(c, 0, 0); if (!i) { g.fillStyle = "#ffc3d2"; for (const m of [-1,1]) { const q = size*.30*m; g.beginPath(); g.moveTo(q-size*.07,-size*.36); g.lineTo(q+m*size*.045,-size*.52); g.lineTo(q+size*.07,-size*.36); g.fill(); } }
-    g.restore(); cx += w[i];
-  });
+/** Logo: nálepka vystřižená z jednoho kusu. M má kočičí uši, vykřičník je ryba s tečkou. */
+const LOGO = { w:356, h:140 };
+function kresliLogo() {
+  const T = 21, ORANZ = "#f28a2e", TMAVA = "#4a2b33", cesta = f => () => { g.beginPath(); f(); };
+  // písmena jsou tahy stejné tloušťky; účaří je na y = 80
+  const tahy = [
+    [ORANZ, T, cesta(() => { g.moveTo(0,80); g.lineTo(0,24); g.lineTo(29,60); g.lineTo(58,24); g.lineTo(58,80); })],
+    [TMAVA, T, cesta(() => { g.moveTo(88,40); g.lineTo(88,80); g.moveTo(88,60); g.bezierCurveTo(88,34,128,34,128,60); g.lineTo(128,80); })],
+    [TMAVA, 11, cesta(() => { g.moveTo(97,10); g.lineTo(108,20); g.lineTo(119,10); })],
+    [TMAVA, T, cesta(() => { g.moveTo(198,60); g.arc(178,60,20,0,Math.PI*2); g.moveTo(198,40); g.lineTo(198,80); })],
+    [TMAVA, T, cesta(() => { g.moveTo(228,40); g.lineTo(228,60); g.bezierCurveTo(228,86,268,86,268,60); g.moveTo(268,40); g.lineTo(268,80); })]
+  ];
+  const ucho = (m, k) => { const x = m < 0 ? 0 : 58, X = a => x + m*a*k, Y = b => 22 + (b-22)*k; g.beginPath(); g.moveTo(X(10.5),Y(34)); g.quadraticCurveTo(X(12),Y(8),X(7),Y(-7)); g.quadraticCurveTo(X(4.5),Y(-11),X(1),Y(-8)); g.quadraticCurveTo(X(-11),Y(4),X(-20),Y(35)); g.closePath(); };
+  const ryba = () => { g.beginPath(); g.moveTo(303,56); g.bezierCurveTo(290,48,288,28,300,14); g.quadraticCurveTo(292,6,289,-5); g.quadraticCurveTo(297,-6,303,0); g.quadraticCurveTo(309,-6,317,-5); g.quadraticCurveTo(314,6,306,14); g.bezierCurveTo(318,28,316,48,303,56); g.closePath(); };
+  const tecka = () => { g.beginPath(); g.arc(303,79,10.5,0,7); };
+  const silueta = (barva, okraj) => {                  // všechno najednou jednou barvou = žádné švy
+    g.strokeStyle = g.fillStyle = barva;
+    for (const [, w, c] of tahy) { c(); g.lineWidth = w + okraj*2; g.stroke(); }
+    g.lineWidth = okraj*2; for (const c of [() => ucho(-1,1), () => ucho(1,1), ryba, tecka]) { c(); g.stroke(); g.fill(); }
+    for (const [x, y, w, h] of [[168,50,20,20], [98,50,20,34], [238,38,20,34]]) g.fillRect(x, y, w, h);   // drobné mezery v písmenech se nevystřihují
+  };
+  g.lineCap = g.lineJoin = "round"; g.translate(24, 30);
+  g.save(); g.translate(0, 6); silueta("#2b1822", 9); g.restore();
+  silueta("#fff8ea", 9);
+  for (const [b, w, c] of tahy) { c(); g.strokeStyle = b; g.lineWidth = w; g.stroke(); }
+  for (const m of [-1, 1]) { ucho(m, 1); g.fillStyle = ORANZ; g.fill(); g.save(); g.translate(0, 1); ucho(m, .5); g.fillStyle = "#ffc9a3"; g.fill(); g.restore(); }
+  ryba(); g.fillStyle = ORANZ; g.fill(); tecka(); g.fill();
+  g.fillStyle = "#fff8ea"; g.beginPath(); g.arc(308,42,3.4,0,7); g.fill(); g.fillStyle = TMAVA; g.beginPath(); g.arc(308.4,42.6,1.8,0,7); g.fill();
+  g.strokeStyle = "#c9641a"; g.lineWidth = 2; g.beginPath(); g.arc(303,37,10,-2.6,-.55); g.stroke();
+}
+function drawLogo(x, y, t) {
+  const c = jednou("logo", () => platno(LOGO.w, LOGO.h, 3, kresliLogo));
+  g.save(); g.translate(x, y); g.rotate(-.025 + Math.sin(t*1.1)*.008); g.drawImage(c, -LOGO.w/2, -LOGO.h/2, LOGO.w, LOGO.h); g.restore();
 }
 
 /** Miniatura prostředí do výběru úrovní. Kreslí se nejvýš jedna za snímek
@@ -3153,7 +3170,7 @@ function drawMenu(t) {
   })), 0, VH-114, VW, 130);
   drawVzduch({x:t*22, y:0}, th, t);
 
-  drawLogo(196, 84, 112, t);
+  drawLogo(196, 80, t);
   g.save(); g.translate(196, 158); g.rotate(-.025); papir(-150,-15,300,30,"#fff3cf",12); fix([CONFIG.podtitul, CONFIG.proKoho].filter(Boolean).join(" "), 0, 1, 15.5, "#7c4a3c"); g.restore();
 
   // hrdinka na krabici, otáčí se za myší a dá se drbat
