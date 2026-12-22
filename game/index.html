@@ -58,16 +58,17 @@
 const CONFIG = {
   jmenoHry:    "Mňau!",
   jmenoKocky:  "Hanička Kočičková",             // hrdinka; jméno se objeví v menu i na konci
-  podtitul:    "roztomilé kočičí dobrodružství",
-  proKoho:     "pro tebe",                       // zobrazí se pod titulkem
+  podtitul:    "případ ztracené krabice",
+  proKoho:     "",                               // když se vyplní, přidá se za podtitul
   mnoukaniPriSkoku: 0.4,                         // jak často kočka při skoku mňoukne (0 = nikdy, 1 = vždy)
-  vzkazNadpis: "Dokázala jsi to!",
+  vzkazNadpis: "Případ uzavřen",
   vzkazText: [
-    "Hanička došla přes les i město",
-    "až ke hvězdám a stihla to na Vánoce.",
+    "Krabici nikdo neukradl.",
+    "Jen ji odnesli zabalit",
+    "a dali pod stromeček.",
     "",
-    "Nejlepší na celé cestě ale je,",
-    "že na jejím konci jsi ty. ♥"
+    "Uvnitř nic nebylo.",
+    "Přesně takovou chtěla."
   ]
 };
 
@@ -640,7 +641,7 @@ const LEVELS = [
 {
   name: "Zahrada", theme: "day",
   hint: "Skoč do krtčí díry, nebo to vezmi vrchem.|Když držíš směr, kočka se rozběhne.",
-  pohled: "Milí doma,|jsem na zahradě. Teda pod ní.|Krtek kope a já ho hlídám.|Trpaslík celou dobu jen stojí.|Večeři mi nechte v misce.",
+  pohled: "Den první.|Někdo mi vzal krabici.|Byla obyčejná, ale moje.|Stopy vedou přes zahradu.|Jdu po nich.",
   rows: [
   "                                                                                                                                                                                                                                                                                                                                                                                                                                               ",
   "                                                                                                                                                                                                                                                                                                                                                                                                                                               ",
@@ -681,7 +682,7 @@ const LEVELS = [
 {
   name: "Tmavý les", theme: "forest",
   hint: "Pozor na trní, to se musí přeskočit.|Pod kořeny vedou chodby s rybičkami.",
-  pohled: "Milí doma,|v lese je tma, ale já vidím.|Houby jsou tu větší než já.|Sova se ptala, kdo jsem.|Řekla jsem, že šelma.",
+  pohled: "Den druhý.|Krabice v zahradě byla cizí.|Stopy pokračují do lesa.|Sova něco ví, ale mlčí.|Jdu dál.",
   rows: [
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    ",
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    ",
@@ -722,7 +723,7 @@ const LEVELS = [
 {
   name: "Noční město", theme: "city",
   hint: "Dírami v chodníku se dostaneš do metra.|Pozor na střepy na zemi.",
-  pohled: "Milí doma,|město v noci svítí a prší tu.|Schovala jsem se v metru.|Z rybího baru mě vyhodili.|Zítra to zkusím znovu.",
+  pohled: "Den třetí.|V lese další cizí krabice.|Kartony prý vozí do města.|Tvrdí to holub.|Holubům moc nevěřím.",
   rows: [
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         o o o                                                                          ",
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        ========                       o o         o o                   o o o          ",
@@ -761,9 +762,9 @@ const LEVELS = [
   ]
 },
 {
-  name: "Obývák", theme: "room",
+  name: "Cizí obývák", theme: "room",
   hint: "Po policích se dá jít vrchem.|Na kostky nešlapat, bolí to každého.",
-  pohled: "Milí doma,|píšu vám z obýváku.|Vysavač mě pronásleduje.|Ten hrnek spadl sám.|A ta váza taky.",
+  pohled: "Den čtvrtý.|Stopy končí v cizím bytě.|Majitel není doma.|Vysavač ano.|Prohledám i police.",
   rows: [
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            ",
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            ",
@@ -802,9 +803,9 @@ const LEVELS = [
   ]
 },
 {
-  name: "Cesta ke hvězdám", theme: "night",
+  name: "Noční hory", theme: "night",
   hint: "Po obláčcích se dá jít vrchem.|Cestu jeskyněmi osvětlují krystaly.",
-  pohled: "Milí doma,|vylezla jsem hrozně vysoko.|Hvězdy vypadají jako rybičky.|Na žádnou jsem nedosáhla.|Na Vánoce se vrátím.",
+  pohled: "Den pátý.|V bytě byl jen účet za mašli|a mapa cesty přes hory.|Kdo dává na krabici mašli?|Do rána to zjistím.",
   rows: [
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                         ========                                        =====      =====                   ========                                                                                                                           o o o                   o o o                        ",
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              =======                 =======                       ",
@@ -844,8 +845,8 @@ const LEVELS = [
 },
 {
   name: "Vánoce", theme: "xmas",
-  hint: "Sníh křupe a všude voní cukroví.|V cíli čeká krabice s mašlí.",
-  pohled: "Milí doma,|už jsem skoro u vás.|Kapra jsem jen pozdravila.|Stromeček zatím stojí.|Nechte mi prosím krabici.",
+  hint: "Pod sněhem jsou schované chodby.|Na led pozor, ten bodá.",
+  pohled: "Den šestý.|Za horami stojí náš dům.|Stopy vedou rovnou dovnitř.|Takže to byl někdo od nás.|Jdu si pro ni.",
   rows: [
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     ",
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     ",
@@ -1548,7 +1549,7 @@ function drawCat(px, py, facing, opts) {
 
   // ---- obličej (natočený po směru)
   const radost = A.happy > 0, linka = V.maska ? "#2b1a24" : obrys;
-  for (const m of [-1, 1]) skvrna(V.tmava ? "rgba(255,120,160,.26)" : "rgba(255,110,140,.36)", m*11 + 1.9*ot, 5.6, 2.7 - m*ot*.4, 1.6);
+  for (const m of [-1, 1]) skvrna(V.tmava ? "rgba(255,120,160,.1)" : "rgba(235,110,110,.15)", m*11 + 1.9*ot, 5.6, 2.7 - m*ot*.4, 1.6);
   for (const m of [-1, 1]) {
     const x = m*6.9 + posun, uz = 1 - Math.max(0, m*ot)*.12;   // vzdálenější oko je o kousek užší
     if (o.blink || radost) {
@@ -2219,7 +2220,7 @@ const KULISY = {
     [120, r => { li("#8a6a9a",4,[-24,0],[0,-52]); li("#8a6a9a",4,[24,0],[0,-52]); li("#8a6a9a",4,[2,0],[0,-52]); g.save(); g.translate(0,-54); g.rotate(-.6); ob(-26,-8,52,16,"#c9b5ff",4); ob(22,-10,17,20,"#8f7ae0",3); ob(-36,-5,12,10,"#6a5acb",2); g.restore(); }],
     [150, r => { tr("#5f86c9",[-62,0],[-14,-58],[36,0]); tr("#45669f",[-14,-58],[36,0],[10,0]); tr("#ffdf9a",[-30,0],[-14,-32],[2,0]); zare(-14,-12,46,"255,214,130",.7); for (const x of [-1,1]) li("#6b4a4a",5,[62-x*12,0],[62+x*9,-7]); tr("#ff9a3d",[52,-4],[56,-24],[62,-34],[68,-20],[72,-4]); tr("#ffe27a",[57,-4],[62,-22],[67,-4]); zare(62,-16,66,"255,160,80",.8); }],
     [70, r => { for (let k = -4; k <= 4; k++) { li(k%2 ? "#4a9aa8" : "#7fd6c2",3,[k*3,0],[k*8,-34-(4-Math.abs(k))*7]); ov(k*8,-36-(4-Math.abs(k))*7,4,4,"#d9ccff"); } zare(0,-44,50,"200,180,255",.45); }],
-    [80, r => { ob(-3,-46,6,48,"#6d5a8a"); g.save(); g.translate(0,-54); g.rotate(-.07); tr("#9a86cf",[-36,-13],[28,-13],[41,0],[28,13],[-36,13]); napis("ke hvězdám",-1,1,13,"#2a2150"); g.restore(); }],
+    [80, r => { ob(-3,-46,6,48,"#6d5a8a"); g.save(); g.translate(0,-54); g.rotate(-.07); tr("#9a86cf",[-36,-13],[28,-13],[41,0],[28,13],[-36,13]); napis("přes hory",-1,1,13,"#2a2150"); g.restore(); }],
     [90, r => { ov(0,-15,38,22,"#544c86"); ov(-6,-21,28,14,"#6f66ad"); for (let i = 0; i < 6; i++) { const x = r(-28,28), y = r(-30,-8); ov(x,y,2,2,"#d9ccff"); zare(x,y,9,"200,180,255",.7); } }]
   ],
   xmas: [
@@ -2231,7 +2232,7 @@ const KULISY = {
     [120, r => { ob(-48,-38,96,39,"#6f8fae",8); ob(-52,-42,104,9,"#8fb0cc",4); ob(-48,-17,96,5,"#557391"); ov(0,-39,45,6,"#bfe6f5"); for (const [x,m] of [[-20,1],[17,-1]]) { g.save(); g.translate(x,-44); g.scale(m,1); g.rotate(-.25); ov(0,0,14,7.5,"#7a8a5a"); ov(1,2,11,4.5,"#c9b878"); tr("#66774a",[-11,0],[-23,-9],[-21,7]); ov(8,-1.5,2,2,"#fff"); ov(8.5,-1.5,1.1,1.1,"#222"); g.restore(); } li("#6b4433",4,[0,-40],[0,-66]); ob(-33,-88,66,24,"#fff3dc",3); napis("KAPR",-1,-75,17,"#35607f"); }],
     [70, r => { for (const [x,m] of [[-15,-1],[15,1]]) { g.lineCap = "round"; for (const [c,w,d] of [["#a8bfd8",12,0],["#fff",9,0],["#e2394c",9,1]]) { g.strokeStyle = c; g.lineWidth = w; if (d) { g.lineCap = "butt"; g.setLineDash([9,9]); } g.beginPath(); g.moveTo(x,0); g.lineTo(x,-54); g.arc(x+m*11,-54,11,m > 0 ? Math.PI : 0,m > 0 ? 0 : Math.PI,m < 0); g.stroke(); g.setLineDash([]); } } tr("#2f7a5c",[0,-22],[-14,-31],[-14,-13]); tr("#2f7a5c",[0,-22],[14,-31],[14,-13]); ov(0,-22,4.5,4.5,"#ffd257"); }],
     [130, r => { ob(-44,-64,88,66,"#b5713f",3); tr("#8d5230",[-56,-60],[0,-112],[56,-60]); g.strokeStyle = "#fff"; g.lineWidth = 8; g.lineJoin = g.lineCap = "round"; g.beginPath(); g.moveTo(-55,-61); g.lineTo(0,-111); g.lineTo(55,-61); g.stroke(); for (let i = 0; i < 6; i++) ov(-42+i*17,-61,8,6,"#fff"); ob(-11,-40,22,41,"#7a4329",9); ov(6,-19,2,2,"#ffe08a"); for (const x of [-29,29]) { zare(x,-34,26,"255,214,120",.8); ob(x-9,-43,18,18,"#ffe08a",2); g.strokeStyle = "#fff"; g.lineWidth = 2.4; g.strokeRect(x-9,-43,18,18); li("#fff",1.8,[x,-43],[x,-25]); } ov(0,-82,9,9,"#ff8fa6"); ov(0,-82,5,5,"#fff"); ["#ff5f6f","#7fe0ff","#ffd257","#8fe08a"].forEach((c,i) => ov(-27+i*18,-9,4,4,c)); }],
-    [84, r => { ob(-3,-52,6,54,"#6b4a3c"); g.save(); g.translate(0,-60); g.rotate(-.06); tr("#b98355",[-38,-13],[28,-13],[42,0],[28,13],[-38,13]); ob(-39,-17,68,6,"#fff",3); napis("k Ježíškovi",-3,2,13,"#4a2c22"); g.restore(); }],
+    [84, r => { ob(-3,-52,6,54,"#6b4a3c"); g.save(); g.translate(0,-60); g.rotate(-.06); tr("#b98355",[-38,-13],[28,-13],[42,0],[28,13],[-38,13]); ob(-39,-17,68,6,"#fff",3); napis("domů",-3,2,13,"#4a2c22"); g.restore(); }],
     [110, r => { g.strokeStyle = "#7a4a30"; g.lineWidth = 5; g.lineCap = "round"; g.beginPath(); g.moveTo(-44,-3); g.lineTo(34,-3); g.quadraticCurveTo(54,-4,50,-24); g.stroke(); for (const x of [-30,0,28]) li("#7a4a30",4,[x,-4],[x,-18]); ob(-42,-24,82,7,"#d8404f",3); ob(-42,-24,82,2.5,"rgba(255,255,255,.35)",1); ob(-34,-46,28,22,"#3f9b86",2); ob(-22,-46,5,22,"#ffe08a"); ov(12,-36,17,13,"#c99a62"); li("#8d5230",3,[5,-47],[19,-47]); li("#e8dcc8",1.6,[50,-24],[60,-12],[56,-2]); }]
   ],
   /* do jeskyní, půd, tunelů metra a pod gauč */
@@ -3106,9 +3107,10 @@ function ikonaZvuku(ztlumeno) {
 
 /* Kočka své úrovně komentuje. */
 const HLASKY = {
-  pauza: ["Chvilka na drbání za ouškem.", "Hanička si zatím myje tlapku.", "Kočka spí. Nebudit!", "Ideální čas na svačinu."],
-  au: ["Nic se nestalo. Nikdo to neviděl.", "To bylo schválně.", "Dopadla jsem na nohy. Skoro.", "Ještě mám osm životů."],
-  cil: ["Krabice! Konečně.", "Přesně moje velikost.", "Moje. Nesahat.", "Lepší než pelíšek.", "Tady teď bydlím.", "Nejlepší dárek je krabice."]
+  pauza: ["Stopy neutečou.", "Hanička přemýšlí. Nebo spí.", "Přestávka na svačinu.", "Hanička sleduje holuba."],
+  au: ["Nic se nestalo. Nikdo to neviděl.", "To bylo schválně.", "Do záznamu to psát nebudu.", "Ještě mám osm životů."],
+  // jedna ke každé úrovni, v pořadí
+  cil: ["Cizí. Smrdí po krtkovi.", "Cizí. A vlhká.", "Cizí. Byla od pizzy.", "Skoro. Ale ne.", "Cizí. Uvnitř kus mašle.", "Moje."]
 };
 const hlaska = (druh, i) => HLASKY[druh][Math.abs(i)%HLASKY[druh].length];
 
@@ -3173,7 +3175,7 @@ function drawMenu(t) {
   drawVzduch({x:t*22, y:0}, th, t);
 
   drawLogo(196, 84, 112, t);
-  g.save(); g.translate(196, 158); g.rotate(-.025); papir(-150,-15,300,30,"#fff3cf",12); fix(CONFIG.podtitul + " " + CONFIG.proKoho + " ♥", 0, 1, 14.5, "#a03457"); g.restore();
+  g.save(); g.translate(196, 158); g.rotate(-.025); papir(-150,-15,300,30,"#fff3cf",12); fix([CONFIG.podtitul, CONFIG.proKoho].filter(Boolean).join(" "), 0, 1, 15.5, "#7c4a3c"); g.restore();
 
   // hrdinka na krabici, otáčí se za myší
   menuUhel = lerp(menuUhel, Math.acos(clamp((mysX-196)/190, -1, 1)), .12);
@@ -3200,10 +3202,10 @@ function drawMenu(t) {
   // lístek k vybrané úrovni
   const v = postup.urovne[vybrana];
   g.save(); g.translate(676, 312); g.rotate(-.012); papir(-222,-66,444,132,"#fffaf0",23,true); paska(-140,-66,74,-.12); paska(150,-65,66,.1,"rgba(255,170,190,.7)");
-  fix((vybrana+1) + ". " + LEVELS[vybrana].name, 14, -36, 31, "#c23a63", "center", true);
+  fix((vybrana+1) + ". " + LEVELS[vybrana].name, 14, -36, 31, "#9a3b34", "center", true);
   LEVELS[vybrana].hint.split("|").forEach((r, k) => fix(r, 14, -5 + k*19, 15, PEN));
   if (v) { fix("nejlepší čas " + cas(v.cas) + "    rybičky " + v.ryby, -14, 45, 13.5, "#7a5a60"); for (let k = 0; k < 3; k++) drawZvonek(150 + k*20, 44, .72, k < (v.zvonky||0)); }
-  else fix("tady Hanička ještě nebyla", 14, 45, 13.5, "#a08085");
+  else fix("zatím neprohledáno", 14, 45, 13.5, "#a08085");
   g.restore();
 
   const pulse = 1 + Math.sin(t*4)*.02;
@@ -3225,12 +3227,12 @@ function drawIntro() {
   g.save(); g.translate(VW/2, VH/2 + (1-e)*420); g.rotate(-.03 + (1-e)*.3);
   papir(-335,-165,670,330,"#fff8ea",61); g.strokeStyle = "rgba(120,80,80,.3)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(18,-140); g.lineTo(18,140); g.stroke();
   nahledHotov = false; const c = nahled(L.theme); if (c) { g.save(); g.beginPath(); g.rect(-318,-148,318,240); g.clip(); g.drawImage(c, -324,-150,330,244); g.restore(); }
-  fix("Zdraví " + CONFIG.jmenoKocky.split(" ")[0], -160, 120, 25, "#c23a63", "center", true);
+  fix("Případ: krabice", -160, 120, 25, "#9a3b34", "center", true);
   g.save(); g.translate(280,-112); g.rotate(.05); g.fillStyle = "#fff"; g.fillRect(-32,-38,64,76); g.strokeStyle = "#cbb4a5"; g.setLineDash([3,3]); g.strokeRect(-32,-38,64,76); g.setLineDash([]); g.fillStyle = "#8fcbe0"; g.fillRect(-26,-32,52,64); g.save(); g.beginPath(); g.rect(-26,-32,52,64); g.clip(); g.translate(-6,54); g.scale(1.45,1.45); drawCat(0,0,1,{t:1}); g.restore(); g.restore();
   razitko(228,-92,34,"#5a6fa8",-.4);
-  fix("Úroveň " + (game.levelIdx+1), 118, -120, 15, "#8b6a70"); fix(L.name, L.name.length > 15 ? 106 : 118, -88, L.name.length > 15 ? 21 : 30, "#c23a63", "center", true);
+  fix("Úroveň " + (game.levelIdx+1), 118, -120, 15, "#8b6a70"); fix(L.name, L.name.length > 15 ? 106 : 118, -88, L.name.length > 15 ? 21 : 30, "#9a3b34", "center", true);
   (L.pohled || L.hint).split("|").forEach((r, k) => { g.strokeStyle = "rgba(90,140,190,.35)"; g.lineWidth = 1; g.beginPath(); g.moveTo(40,-22+k*29); g.lineTo(312,-22+k*29); g.stroke(); fix(r, 42, -33+k*29, 16.5, PEN, "left"); });
-  fix("mezerník  =  začít", 176, 138, 16, "#a03457"); g.restore();
+  fix("mezerník  =  začít", 176, 138, 16, "#7c4a3c"); g.restore();
 }
 
 function drawHurtScreen() {
@@ -3238,7 +3240,7 @@ function drawHurtScreen() {
   g.fillStyle = "rgba(70,18,40," + .55*a + ")"; g.fillRect(0,0,VW,VH);
   g.save(); g.translate(VW/2, VH/2); g.rotate(.018); g.scale(.8+.2*a, .8+.2*a); papir(-270,-110,540,220,"#fff3ea",71); paska(-200,-108,90,-.3); 
   g.save(); g.translate(188,-52); g.rotate(-.5); g.fillStyle = "#e9b088"; roundRect(-46,-14,92,28,14); g.fill(); g.fillStyle = "#f7d3b5"; roundRect(-16,-14,32,28,3); g.fill(); g.fillStyle = "rgba(150,90,60,.5)"; for (const x of [-32,-25,25,32]) for (const y of [-5,4]) { g.beginPath(); g.arc(x,y,1.5,0,7); g.fill(); } g.restore();
-  fix("Au.", -20, -52, 54, "#c23a63", "center", true); fix(hlaska("au", game.zasahy), 0, 8, 22, PEN); fix("Pokračuje se od posledního polštářku.", 0, 40, 16, "#8b6a70"); fix("mezerník = pokračovat", 0, 80, 17, "#a03457"); g.restore();
+  fix("Au.", -20, -52, 54, "#9a3b34", "center", true); fix(hlaska("au", game.zasahy), 0, 8, 22, PEN); fix("Pokračuje se od posledního polštářku.", 0, 40, 16, "#8b6a70"); fix("mezerník = pokračovat", 0, 80, 17, "#7c4a3c"); g.restore();
 }
 
 /** Otevřená krabice, ze které kouká kočka. */
@@ -3248,7 +3250,7 @@ function krabiceSKockou(x, y, s, t) {
   g.fillStyle = "#8a5a35"; g.fillRect(-70,-78,140,30); g.fillStyle = "#b98450"; for (const m of [-1,1]) { g.beginPath(); g.moveTo(m*70,-78); g.lineTo(m*104,-98); g.lineTo(m*98,-66); g.lineTo(m*70,-58); g.fill(); }
   g.save(); g.beginPath(); g.rect(-120,-300,240,242); g.clip(); g.translate(0, -26 - Math.abs(Math.sin(t*2.2))*7); g.scale(3.1,3.1); drawCat(0,0,1,{ t, smer:Math.sin(t*1.1)*.8, anim:null, blink:Math.sin(t*1.7) > .9 }); g.restore();
   g.fillStyle = "#d3a26c"; g.fillRect(-74,-64,148,68); g.fillStyle = "#e2b988"; g.beginPath(); g.moveTo(-74,-64); g.lineTo(-84,-40); g.lineTo(-8,-40); g.lineTo(0,-64); g.lineTo(8,-40); g.lineTo(84,-40); g.lineTo(74,-64); g.fill(); g.strokeStyle = "rgba(110,68,38,.6)"; g.lineWidth = 1.6; g.stroke();
-  fix("OBSAZENO", 0, -20, 22, "rgba(160,55,55,.85)", "center", true); g.restore();
+  fix(game.state === S.WIN || game.levelIdx === LEVELS.length-1 ? "MOJE" : "CIZÍ", 0, -20, 22, "rgba(160,55,55,.85)", "center", true); g.restore();
 }
 function drawClear() {
   drawWorld();
@@ -3257,13 +3259,13 @@ function drawClear() {
   krabiceSKockou(222, 440 + (1-e)*300, 1.55, t);
   g.save(); g.translate(222, 508); g.rotate(-.03); papir(-150,-17,300,34,"#fff3cf",81); fix(hlaska("cil", game.levelIdx), 0, 1, 16.5, PEN); g.restore();
   g.save(); g.translate(660 + (1-e)*500, 246); g.rotate(.015); papir(-245,-205,490,356,"#fffaf0",83,true); paska(0,-205,110,.03,"rgba(255,170,190,.75)");
-  fix("Vysvědčení", 14, -168, 38, "#c23a63", "center", true); fix(game.lvl.name, 14, -136, 16, "#8b6a70");
-  const radky = [["Našla krabici", ""], ["Dost rybiček", v.ryb + " (potřeba " + v.chce + ")"], ["Bez jediného škrábnutí", game.zasahy ? game.zasahy + "× au" : ""]];
+  fix("Záznam případu", 14, -168, 38, "#9a3b34", "center", true); fix(game.lvl.name, 14, -136, 16, "#8b6a70");
+  const radky = [["Prohledaná krabice", ""], ["Dost rybiček", v.ryb + " (potřeba " + v.chce + ")"], ["Bez jediného škrábnutí", game.zasahy ? game.zasahy + "× au" : ""]];
   radky.forEach(([n, p], i) => { const y = -92 + i*50, u = clamp((game.stateT-.5-i*.32)*5, 0, 1); fix(n, -190, y, 19, PEN, "left"); fix(p, 88, y, 13.5, "#8b6a70", "right"); g.strokeStyle = "rgba(90,50,60,.35)"; g.setLineDash([4,4]); g.lineWidth = 1.5; g.beginPath(); g.arc(188, y, 21, 0, 7); g.stroke(); g.setLineDash([]);
     if (v.tlapky[i] && u > 0) { g.globalAlpha = u; razitko(188, y, 25*(2-u), "#e8416f", -.25 + i*.2); g.globalAlpha = 1; if (!v.znelo[i]) { v.znelo[i] = true; Snd.razitko(); } } });
   fix("Zvonečky", -190, 58, 19, PEN, "left"); for (let k = 0; k < 3; k++) drawZvonek(-70 + k*32, 57, 1.15, k < game.zvonky);
   fix("Čas " + cas(game.time) + (v.rekord ? "  — rekord!" : "   (nejlepší " + cas(postup.urovne[game.levelIdx].cas) + ")"), 14, 104, 17, v.rekord ? "#2f8f62" : "#7a5a60"); g.restore();
-  g.save(); g.globalAlpha = a; drawButton("znovu", 432, 442, 176, 52, "Ještě jednou", { size: 18 }); drawButton("dal", 630, 438, 264, 60, game.levelIdx+1 < LEVELS.length ? "Další úroveň" : "Otevřít dopis", { primary: true, size: 24 }); g.restore();
+  g.save(); g.globalAlpha = a; drawButton("znovu", 432, 442, 176, 52, "Ještě jednou", { size: 18 }); drawButton("dal", 630, 438, 264, 60, game.levelIdx+1 < LEVELS.length ? "Další úroveň" : "Kdo to byl?", { primary: true, size: 24 }); g.restore();
 }
 
 function drawWin(t) {
@@ -3273,12 +3275,11 @@ function drawWin(t) {
     const b = []; for (let x = -20; x <= VW+20; x += 40) b.push([x,0]); kresliPovrch({ pod:false, body:b }, "xmas");
   })), 0, VH-110, VW, 130);
   drawVzduch({x:t*20, y:0}, "xmas", t);
-  if (Math.random() < 0.2) game.particles.push({x:rnd(0,VW), y:VH+20, vx:rnd(-20,20), vy:rnd(-90,-40), r:rnd(8,18), life:6, max:6, color:"#ff85a2", grav:-6, shape:"h"});
   updateParticles(1/60); drawParticles({x:0,y:0});
   krabiceSKockou(176, 478, 1.3, t);
   // dopis s pečetí
   g.save(); g.translate(620, 232 + Math.sin(t*1.1)*3); g.rotate(.012); papir(-290,-200,580,410,"#fff8ea",91); g.strokeStyle = "rgba(170,120,110,.35)"; g.lineWidth = 2; roundRect(-274,-184,548,378,6); g.stroke();
-  fix(CONFIG.vzkazNadpis, 0, -142, 46, "#c23a63", "center", true);
+  fix(CONFIG.vzkazNadpis, 0, -142, 46, "#9a3b34", "center", true);
   CONFIG.vzkazText.forEach((r, i) => fix(r, 0, -86 + i*36, 21, PEN));
   fix("rybiček " + game.fish + "   ·   zvonečků " + Object.values(postup.urovne).reduce((s, u) => s + (u.zvonky||0), 0) + " z " + LEVELS.length*3 + (game.totalTime ? "   ·   " + cas(game.totalTime) : ""), -40, 158, 15, "#8b6a70");
   g.fillStyle = "#a81f40"; g.beginPath(); for (let i = 0; i < 24; i++) { const u = i/24*6.283, q = 37 + (i*7%5); g.lineTo(224+Math.cos(u)*q, 146+Math.sin(u)*q); } g.fill(); g.fillStyle = "#cf3158"; g.beginPath(); g.arc(224,146,30,0,7); g.fill(); drawTlapka(224,147,30,"#8f1836"); g.restore();
@@ -3289,7 +3290,7 @@ function drawPause() {
   drawWorld();
   g.fillStyle = "rgba(40,20,35,.55)"; g.fillRect(0,0,VW,VH);
   g.save(); g.translate(VW/2, VH/2); g.rotate(-.014); papir(-215,-222,430,444,"#fffaf0",101,true); paska(-130,-222,80,-.1); paska(140,-220,80,.12,"rgba(150,215,205,.75)"); 
-  fix("Pauza", 14, -176, 50, "#c23a63", "center", true); fix(hlaska("pauza", Math.floor(game.time)), 14, -134, 16, "#7a5a60");
+  fix("Pauza", 14, -176, 50, "#9a3b34", "center", true); fix(hlaska("pauza", Math.floor(game.time)), 14, -134, 16, "#7a5a60");
   g.save(); g.translate(150,206); g.scale(1.7,1.7); drawCat(0,0,-1,{ t:performance.now()/1000, sed:1, blink:true }); g.restore(); g.restore();
   drawButton("resume",  VW/2-130, VH/2-108, 270, 56, "Pokračovat", { primary: true, size: 27 });
   drawButton("retry",   VW/2-130, VH/2-38, 270, 44, "Úroveň od začátku", { size: 18 });

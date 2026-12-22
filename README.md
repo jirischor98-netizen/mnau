@@ -52,8 +52,9 @@ robotickým vysavačům, žabákům, včelkám a trní — a na konci každé ú
 Kdo drží směr, rozběhne se. Za úroveň jsou až tři tlapky: za krabici, za dost
 rybiček a za průchod bez zásahu. Postup se ukládá a úrovně jde vybírat v menu.
 
-6 úrovní: zahrada → tmavý les → noční město → obývák → cesta ke hvězdám
-→ Vánoce. Každá má podzemí, povrch a cestu vrchem.
+Příběh: někdo vzal Haničce krabici a ona jde po stopách.
+
+6 úrovní: zahrada → tmavý les → noční město → cizí obývák → noční hory → Vánoce. Každá má podzemí, povrch a cestu vrchem.
 
 ---
 
