@@ -47,6 +47,9 @@ robotickým vysavačům, včelkám a trnitým keřům — a na konci každé úr
 - Na nepřátele se dá **skočit shora**.
 - Když dojdou srdíčka, hra pokračuje od posledního polštářku. Prohrát nejde.
 
+Kdo drží směr, rozběhne se. Za úroveň jsou až tři tlapky: za krabici, za dost
+rybiček a za průchod bez zásahu. Postup se ukládá a úrovně jde vybírat v menu.
+
 5 úrovní: zahrada → střechy při západu slunce → tmavý les → obývák → noční cesta
 ke hvězdám.
 
@@ -149,17 +152,10 @@ na konci a jak často kočka při skoku mňouká.
 
 ### Vlastní úrovně
 
-Níž v souboru je pole `LEVELS`, kde je každá úroveň nakreslená znaky:
-
-```
-#  pevná zem          =  tenká plošinka (dá se proskočit zespodu)
-^  trnitý keř         o  rybička          y  klubíčko       h  srdíčko
-C  polštářek          P  start            X  krabice (cíl)
-R  vysavač            B  včelka
-M  pojízdná plošina (vodorovně)     V  (svisle)
-```
-
-Kratší řádky se doplní mezerami. `P` a `X` musí stát na zemi.
+Úrovně se skládají ve `scripts/levels.py` a `npm run levels` je zapíše do hry.
+Přímo v `game/index.html` je neupravuj, další spuštění by je přepsalo.
+Skript zkontroluje, že jde ke každé rybičce dojít a že pružina nemíří do stropu.
+`npm run test:urovne` pak nechá bota projít všech pět.
 
 ### Snímky obrazovky
 

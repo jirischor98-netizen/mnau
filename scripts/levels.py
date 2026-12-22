@@ -71,9 +71,9 @@ class Uroven:
         by jako zeď — kočka by do ní narazila a zůstala stát.
         Takhle se přes ni přebíhá a odraz vystřelí nahoru a dopředu.
         """
-        if x not in self.profil:
-            raise ValueError(f"na x={x} není zem pro pružinu")
-        self.set(x, self.profil[x], 'S')
+        x = self.rovina(x)
+        y = self.vysky[x]
+        self.set(x, y, 'S')
 
     def naZem(self, x, ch):
         """Postaví znak na skutečný povrch v daném sloupci."""
@@ -152,6 +152,33 @@ class Uroven:
                 self.set(x, y, ' ')
                 y += 1
 
+    def dira(self, x0, x1):
+        """Propast až na dno — jediné místo, kde se dá opravdu spadnout."""
+        for x in range(x0 - 1, x1 + 2):
+            if self.vysky[x] != self.vysky[x0]:
+                raise ValueError(f"díra {x0}–{x1} není na rovině (x={x})")
+        for x in range(x0, x1 + 1):
+            for y in range(TILE_H):
+                self.set(x, y, ' ')
+            self.profil.pop(x, None)
+
+    def rovina(self, x, okraj=1):
+        """Nejbližší sloupec, kde je rovná a volná zem (kus od svahu i díry)."""
+        for d in range(0, 9):
+            for xx in ((x, ) if d == 0 else (x + d, x - d)):
+                if not okraj <= xx < self.sirka - okraj: continue
+                y = self.vysky[xx]
+                if (self.m[y-1][xx] == ' ' and
+                    all(self.vysky[k] == y and self.m[y][k] == '#' and self.m[y-1][k] not in '/\\'
+                        for k in range(xx - okraj, xx + okraj + 1))):
+                    return xx
+        raise ValueError(f"kolem x={x} není rovná volná zem")
+
+    def stoji(self, x, ch):
+        """Postaví věc na povrch, případně kousek vedle na rovinu."""
+        x = self.rovina(x)
+        self.set(x, self.vysky[x] - 1, ch)
+
     def bodlaky(self, x0, x1, y):
         for x in range(x0, x1 + 1):
             self.set(x, y, '^')
@@ -213,192 +240,241 @@ def zkontroluj(u):
         for x in range(u.sirka):
             if r[y][x] != 'S': continue
             for d in range(1, 11):
-                if y - d >= 0 and r[y-d][x] in '#=':
+                if y - d >= 0 and r[y-d][x] == '#':   # tenkou plošinou se proletí
                     p.append(f"pružina na [{x},{y}] má {d} dlaždic nad sebou strop — past")
                     break
 
-    # odměny nesmí viset v prázdnu
+    p += dosazitelnost(u)
+    return p
+
+
+def dosazitelnost(u):
+    """
+    Dojde kočka ke každé odměně? Projde graf míst, kde se dá stát, s opatrným
+    odhadem skoku (dvojskok 5 dlaždic nahoru, pružina 10) a řekne, co zbylo.
+    """
+    r = u.radky(); W = u.sirka
+    pevne = '#=S/\\'
+    stoj = {(x, y) for y in range(1, TILE_H) for x in range(W)
+            if r[y][x] in pevne and r[y-1][x] not in '#S/\\'}
+    for y in range(TILE_H):                       # pojízdné plošiny
+        for x in range(W):
+            if r[y][x] in 'MV':
+                rx, ry = (3, 0) if r[y][x] == 'M' else (0, 2)
+                stoj |= {(x+i, y+j) for i in range(-rx, 3+rx) for j in range(-ry, ry+1)}
+    podle_x = {}
+    for x, y in stoj: podle_x.setdefault(x, []).append(y)
+    start = next((x, y+1) for y in range(TILE_H) for x in range(W) if r[y][x] == 'P')
+
+    def volno(x, y0, y1):                         # svislice bez pevného stropu
+        return all(r[y][x] not in '#S' for y in range(max(0, min(y0, y1)), max(y0, y1)))
+
+    videno, fronta = {start}, [start]
+    while fronta:
+        x, y = fronta.pop()
+        nahoru = 10 if r[y][x] == 'S' else 5
+        for x2 in range(max(0, x-7), min(W, x+8)):
+            for y2 in podle_x.get(x2, ()):
+                if (x2, y2) in videno or y - y2 > nahoru: continue
+                vrch = min(y, y2) - 1
+                if y2 <= y and not (volno(x, vrch, y-1) or volno(x2, vrch, y-1)): continue
+                if y2 > y and not volno(x2, y-1, y2-1): continue
+                lo, hi = sorted((x, x2))          # vodorovný let v nejvyšším bodě
+                if any(r[max(0, vrch)][k] in '#S' for k in range(lo, hi+1)): continue
+                videno.add((x2, y2)); fronta.append((x2, y2))
+    p = []
     for y in range(TILE_H):
-        for x in range(u.sirka):
-            if r[y][x] not in 'oyh': continue
-            if not any(r[y+d][x] in '#=' for d in range(1, 7) if y + d < TILE_H):
-                if not any(r[y+d][x+dx] in '#=' for d in range(1,7) for dx in (-2,-1,1,2)
-                           if y+d < TILE_H and 0 <= x+dx < u.sirka):
-                    p.append(f"odměna na [{x},{y}] visí v prázdnu")
+        for x in range(W):
+            if r[y][x] in 'oyhXC' and not any(
+                    (x+dx, y+dy) in videno and (dy < 6 or r[y+dy][x+dx] == 'S')
+                    for dx in range(-2, 3) for dy in range(0, 11) if 0 <= x+dx < W and y+dy < TILE_H):
+                p.append(f"'{r[y][x]}' na [{x},{y}] je nedosažitelné")
     return p
 
 
 # ============================================================== úrovně
+def zaklad(u, h, start, cil, polstarky, vysavace=(), bodlaky=(), pruziny=(), srsni=()):
+    """Věci, které má každá úroveň — postavené na povrch terénu."""
+    u.stoji(start, 'P'); u.stoji(cil, 'X')
+    for x in polstarky: u.stoji(x, 'C')
+    for x in vysavace:  u.stoji(x, 'R')
+    for x in bodlaky:   u.stoji(x, '^')
+    for x in pruziny:   u.pruzina(x)
+    for x, y in srsni:  u.set(x, y, 'B')
+
+
+def hreben(u, h, x0, x1, krok=2):
+    """Rybičky těsně nad povrchem — vedou oko i tlapky po cestě."""
+    for x in range(x0, x1 + 1, krok):
+        u.set(x, h[x] - 2, 'o')
+
+
 def uroven1():
-    """
-    Kopcovitá zahrada s podzemím.
-
-      povrch    vlní se mezi řádky 7 a 20 — kopce se svahy, ne schody
-      podzemí   chodby pod kopci; dolů se propadá dírou, ven vystřelí pružina
-      koruny    plošinky nad hřebeny pro odvážné
-
-    Povrchová cesta jde vždycky projít během doprava a skákáním.
-    """
+    """Kopcovitá zahrada: povrch, dvě jeskyně, plošinky nad hřebeny."""
     u = Uroven("Zahrada a podzemí", "day", 170,
-               "Kopce nahoru i dolů. Díry v zemi vedou do podzemí.")
-
+               "Drž směr a kočka se rozběhne. Díry v zemi vedou do podzemí.")
     h = u.teren([(0,20), (12,20), (26,12), (40,12), (54,20), (66,20),
                  (80,7),  (96,7),  (112,20), (126,20), (138,15), (152,15),
                  (162,19), (169,19)])
-
-    u.set(3, h[3]-1, 'P')
-    u.set(152, h[152]-1, 'X')
-    for x in (10, 90, 134):
-        u.set(x, h[x]-1, 'C')
-
-    # --- podzemí pod prvním kopcem (povrch je tam v řádku 12)
-    #     Dno je schválně mělké: z pružiny na dně musí jít doskočit na povrch,
-    #     jinak je jeskyně past.
     u.podzemi(22, 39, 16, vstup=(24,26), vychod=(35,37), podlaha=20)
-    u.rada(28, 19, 4, 2)
-    u.set(32, 18, 'y')
-    u.set(36, 21, 'S')     # zapuštěná do dna, aby se na ni dalo vejít, ne narazit
-
-    # --- podzemí pod druhým kopcem (povrch v řádku 7)
+    u.rada(28, 19, 4, 2); u.set(31, 17, 'y'); u.set(36, 21, 'S')
     u.podzemi(79, 97, 11, vstup=(81,83), vychod=(94,96), podlaha=15)
-    u.rada(85, 14, 6, 2)
-    u.set(89, 13, 'h')
-    u.set(95, 16, 'S')     # taky v úrovni dna
+    u.rada(85, 14, 5, 2); u.set(89, 12, 'h'); u.set(95, 16, 'S')
 
-    # --- povrch: rybičky po hřebenech a oblouky v údolích
-    for x in range(28, 41, 2): u.set(x, h[x]-2, 'o')
-    for x in range(82, 97, 2): u.set(x, h[x]-2, 'o')
-    for a, b in [(54,66), (112,126)]:
-        u.oblouk(a, b, 18, 4)
+    hreben(u, h, 13, 19); hreben(u, h, 41, 47); hreben(u, h, 97, 107)
+    hreben(u, h, 28, 33); hreben(u, h, 85, 92)
+    u.oblouk(54, 62, 17, 4); u.oblouk(114, 122, 17, 4)
 
-    # --- koruny nad hřebeny
-    u.plosina(30, 40, 7);   u.rada(32, 6, 5)
-    u.plosina(82, 94, 2);   u.set(88, 1, 'y')
-    u.plosina(138, 146, 10); u.rada(140, 9, 4)   # končí před cílem, ať se musí sestoupit
-
-    for x in (58, 120, 132):
-        u.pruzina(x)
-    for x in (48, 106, 146):
-        u.naZem(x, 'R')
+    u.plosina(28, 33, 8);  u.rada(28, 7, 3)
+    u.plosina(85, 92, 3);  u.set(88, 2, 'y')
+    u.plosina(138, 145, 11); u.rada(139, 10, 4)
+    zaklad(u, h, 3, 155, (10, 76, 129), vysavace=(52, 112, 142), pruziny=(58, 118))
     return u
 
 
 def uroven2():
-    u = Uroven("Na střechách", "sunset", 180,
-               "Střechy nahoře, ulice dole — obojí vede do cíle.")
-    Z = 20
-    # ulice = spodní cesta, po celé délce průchozí
-    for a, b, y in [(0,32,Z), (36,70,Z), (74,110,Z-1), (114,150,Z), (154,179,Z-1)]:
-        u.podlaha(a, b, y)
-    u.set(3, Z-1, 'P')
-    u.set(28, Z-1, 'C'); u.set(100, Z-2, 'C'); u.set(146, Z-1, 'C')
-    u.set(176, Z-2, 'X')
-
-    for a, b in [(33,35),(71,73),(111,113),(151,153)]:
-        u.oblouk(a-1, b+1, Z-3, 3)
-
-    # střechy = horní cesta
-    u.plosina(12, 24, Z-6);  u.rada(14, Z-7, 5)
-    u.plosina(30, 44, Z-8);  u.rada(32, Z-9, 6)
-    u.plosina(50, 62, Z-10); u.set(56, Z-11, 'y')
-    u.plosina(68, 82, Z-8);  u.rada(70, Z-9, 6)
-    u.plosina(88, 100, Z-11); u.set(94, Z-12, 'h')
-    u.plosina(106, 120, Z-8); u.rada(108, Z-9, 6)
-    u.plosina(126, 140, Z-10); u.rada(128, Z-11, 6)
-    u.plosina(146, 162, Z-7); u.rada(148, Z-8, 7)
-
-    for x in (10, 48, 86, 124, 164): u.pruzina(x)
-
-    u.set(20, Z-9, 'B'); u.set(58, Z-13, 'B'); u.set(96, Z-14, 'B'); u.set(134, Z-13, 'B')
-    for x in (60, 130): u.naZem(x, 'R')
+    """Střechy: sedlové střechy místo kopců, půdy pod nimi, průrvy mezi domy."""
+    u = Uroven("Na střechách", "sunset", 210,
+               "Pod střechami jsou půdy. Dolů se dá sklouznout s rozběhem.")
+    h = u.teren([(0,19), (16,19), (30,13), (36,13), (52,19), (64,19),
+                 (80,11), (92,11), (108,18), (124,18), (140,12), (150,12),
+                 (164,8), (176,8), (196,19), (209,19)])
+    for a, b in ((56,59), (114,117), (144,147)):
+        u.dira(a, b)
+        u.oblouk(a-1, b+1, h[a]-2, 3)
+    # půdy
+    u.podzemi(72, 91, 14, vstup=(74,76), vychod=(87,89), podlaha=17)
+    u.rada(78, 16, 5, 2); u.set(82, 15, 'y'); u.set(88, 18, 'S')
+    u.podzemi(155, 175, 12, vstup=(158,160), vychod=(170,172), podlaha=16)
+    u.rada(162, 15, 4, 2); u.set(165, 13, 'h'); u.set(171, 17, 'S')
+    # markýzy a prkna nad ulicí
+    u.plosina(6, 12, 15);   u.rada(7, 14, 3)
+    u.plosina(15, 21, 11);  u.rada(16, 10, 3)
+    u.plosina(44, 50, 15);  u.rada(45, 14, 3)
+    u.plosina(52, 58, 11);  u.set(55, 10, 'y')
+    u.set(62, 13, 'M')
+    u.plosina(78, 86, 7);   u.rada(79, 6, 4)
+    u.plosina(100, 107, 14); u.rada(101, 13, 4)
+    u.plosina(110, 117, 10); u.rada(111, 9, 4)
+    u.set(121, 9, 'M')
+    u.plosina(132, 141, 8);  u.rada(133, 7, 5)
+    u.plosina(186, 193, 15); u.rada(187, 14, 4)
+    hreben(u, h, 30, 36); hreben(u, h, 37, 41); hreben(u, h, 93, 97); hreben(u, h, 177, 185)
+    zaklad(u, h, 3, 203, (28, 66, 106, 137, 178-4), vysavace=(48, 82, 134, 198),
+           pruziny=(110, 190), srsni=((20,8), (98,9), (128,6), (168,4)))
     return u
 
 
 def uroven3():
-    u = Uroven("Tmavý les", "forest", 200,
-               "Tři patra korun. Trnité keře dole píchají.")
-    Z = 20
-    u.podlaha(0, 199, Z)                          # v lese se nepadá, jen píchá
-    u.set(3, Z-1, 'P')
-    u.set(34, Z-1, 'C'); u.set(96, Z-1, 'C'); u.set(160, Z-1, 'C')
-    u.set(196, Z-1, 'X')
-
-    for x in (26, 27, 62, 63, 64, 108, 109, 140, 141, 142, 178, 179):
-        u.set(x, Z-1, '^')
-
-    # koruny stromů ve třech výškách
-    for i, x in enumerate(range(8, 190, 24)):
-        vys = [5, 9, 13][i % 3]
-        u.plosina(x, x + 9, Z - vys)
-        u.rada(x + 2, Z - vys - 1, 4)
-    u.set(60, Z-14, 'y'); u.set(132, Z-14, 'h'); u.set(180, Z-10, 'y')
-
-    for x in (20, 56, 100, 136, 172): u.pruzina(x)
-    for x in (44, 88, 132, 168): u.naZem(x, 'R')
-    for x, y in [(40, Z-8), (80, Z-12), (120, Z-8), (156, Z-12)]:
-        u.set(x, y, 'B')
+    """Les: koruny stromů, trnité mýtiny a dlouhá jeskyně pod starým dubem."""
+    u = Uroven("Tmavý les", "forest", 230,
+               "Trní přeskoč. Pod kořeny vede nejdelší jeskyně ve hře.")
+    h = u.teren([(0,18), (14,18), (24,21), (40,21), (56,13), (100,13),
+                 (112,21), (140,21), (152,15), (162,15), (174,9), (190,9),
+                 (210,20), (229,20)])
+    # dlouhá dvoupatrová jeskyně pod hřebenem
+    u.podzemi(52, 98, 16, vstup=(56,58), vychod=(92,94), podlaha=20)
+    u.propadlo(74, 76)
+    u.rada(60, 19, 6, 2); u.rada(79, 19, 5, 2)
+    u.plosina(62, 68, 18); u.set(65, 17, 'y')
+    u.plosina(80, 86, 18); u.set(83, 17, 'h')
+    u.set(75, 21, 'S'); u.set(93, 21, 'S')
+    # koruny
+    u.plosina(16, 23, 14);  u.rada(17, 13, 4)
+    u.plosina(26, 33, 17);  u.rada(27, 16, 4)
+    u.plosina(34, 41, 13);  u.rada(35, 12, 4)
+    u.plosina(60, 68, 9);   u.rada(61, 8, 4)
+    u.plosina(70, 73, 6);   u.set(71, 5, 'y')
+    u.plosina(80, 89, 9);   u.rada(81, 8, 5)
+    u.plosina(110, 116, 17); u.rada(111, 16, 3)
+    u.plosina(119, 126, 13); u.rada(120, 12, 4)
+    u.set(130, 12, 'M')
+    u.plosina(138, 145, 11); u.rada(139, 10, 4)
+    u.plosina(150, 157, 8);  u.set(153, 7, 'y')
+    u.plosina(176, 186, 5);  u.rada(177, 4, 5)
+    u.plosina(204, 210, 15); u.rada(205, 14, 3)
+    hreben(u, h, 41, 48); hreben(u, h, 100, 107); hreben(u, h, 191, 201)
+    zaklad(u, h, 3, 222, (12, 53, 98, 142, 172+10, 206),
+           vysavace=(34, 68, 122, 158, 214), pruziny=(46-8, 134),
+           bodlaky=(28, 29, 85, 86, 117, 118, 128, 129, 156, 157, 188),
+           srsni=((30,10), (76,4), (106,10), (146,6), (196,8)))
     return u
 
 
 def uroven4():
-    u = Uroven("V obýváku", "room", 200,
-               "Police jsou patra. Přes tenké se dá proskočit zespodu.")
-    Z = 20
-    for a, b, y in [(0,40,Z),(44,86,Z),(90,132,Z),(136,178,Z),(182,199,Z)]:
-        u.podlaha(a, b, y)
-    u.set(3, Z-1, 'P')
-    u.set(36, Z-1, 'C'); u.set(110, Z-1, 'C'); u.set(174, Z-1, 'C')
-    u.set(196, Z-1, 'X')
-    for a in (41, 87, 133, 179):
-        u.oblouk(a-1, a+3, Z-3, 3)
-
-    # regály: dlouhé police ve dvou výškách, prostřídané
-    for i, x in enumerate(range(6, 190, 16)):
-        y = Z - (6 if i % 2 == 0 else 11)
-        u.plosina(x, x + 11, y)
-        u.rada(x + 2, y - 1, 4)
-    u.set(70, Z-12, 'y'); u.set(150, Z-12, 'h')
-
-    for x in (24, 78, 128, 186): u.pruzina(x)
-    for x in (30, 60, 100, 145, 190): u.naZem(x, 'R')
-    u.set(44, Z-7, 'R'); u.set(170, Z-7, 'R')     # na policích v řadě Z-6
-    u.set(116, Z-12, 'B')
+    """Obývák: hory polštářů, police ve třech patrech, tunely pod gaučem."""
+    u = Uroven("V obýváku", "room", 210,
+               "Police jsou patra. Pod gaučem je tajná chodba.")
+    h = u.teren([(0,20), (18,20), (28,16), (38,16), (48,20), (70,20),
+                 (84,12), (106,12), (120,20), (136,20), (146,14), (158,14),
+                 (170,18), (209,18)])
+    for a, b in ((58,61), (126,129), (182,185)):
+        u.dira(a, b)
+        u.oblouk(a-1, b+1, h[a]-2, 3)
+    u.podzemi(79, 104, 15, vstup=(82,84), vychod=(100,102), podlaha=19)
+    u.rada(86, 18, 6, 2); u.plosina(89, 95, 17); u.set(92, 16, 'y'); u.set(101, 20, 'S')
+    # regály
+    u.plosina(6, 14, 16);   u.rada(7, 15, 4)
+    u.plosina(16, 24, 12);  u.rada(17, 11, 4)
+    u.plosina(28, 38, 11);  u.rada(29, 10, 5)
+    u.plosina(42, 50, 15);  u.rada(43, 14, 4)
+    u.plosina(48, 56, 11);  u.set(52, 10, 'h')
+    u.set(62, 12, 'V')
+    u.plosina(66, 74, 8);   u.rada(67, 7, 4)
+    u.plosina(84, 92, 8);   u.rada(85, 7, 4)
+    u.plosina(95, 103, 5);  u.set(99, 4, 'y')
+    u.plosina(110, 118, 13); u.rada(111, 12, 4)
+    u.plosina(122, 130, 15); u.rada(123, 14, 4)
+    u.set(134, 11, 'M')
+    u.plosina(144, 154, 9);  u.rada(145, 8, 5)
+    u.plosina(158, 166, 12); u.rada(159, 11, 4)
+    u.plosina(170, 178, 13); u.rada(171, 12, 4)
+    u.plosina(182, 191, 10); u.set(187, 9, 'y')
+    hreben(u, h, 106, 113)
+    zaklad(u, h, 3, 202, (16, 54, 96, 122, 166, 180),
+           vysavace=(34, 52, 92, 116, 152, 175, 192), pruziny=(64, 134, 178-4),
+           srsni=((40,8), (78,5), (140,6)))
+    u.set(33, 10, 'R'); u.set(149, 8, 'R')
     return u
 
 
 def uroven5():
-    u = Uroven("Cesta ke hvězdám", "night", 240,
-               "Poslední. Nahoře čeká něco jen pro tebe.")
-    Z = 20
-    for a, b, y in [(0,30,Z),(34,64,Z-1),(68,100,Z),(104,140,Z-1),
-                    (144,176,Z),(180,214,Z-2),(218,239,Z-3)]:
-        u.podlaha(a, b, y)
-    u.set(3, Z-1, 'P')
-    u.set(26, Z-1, 'C'); u.set(96, Z-1, 'C'); u.set(170, Z-1, 'C'); u.set(210, Z-3, 'C')
-    u.set(236, Z-4, 'X')
-    for a in (31, 65, 101, 141, 177, 215):
-        u.oblouk(a-1, a+3, Z-4, 3)
-
-    for x in (20, 22, 50, 52, 88, 90, 130, 132, 186, 188):
-        u.naZem(x, '^')
-
-    # stoupající patra až ke hvězdám
-    u.schody(8, Z-4, 4)
-    u.plosina(24, 34, Z-8);  u.rada(26, Z-9, 5)
-    u.plosina(42, 54, Z-11); u.set(48, Z-12, 'y')
-    u.plosina(62, 74, Z-8);  u.rada(64, Z-9, 5)
-    u.plosina(82, 96, Z-12); u.set(89, Z-13, 'h')
-    u.plosina(104, 118, Z-9); u.rada(106, Z-10, 6)
-    u.plosina(126, 140, Z-13); u.rada(128, Z-14, 6)
-    u.plosina(148, 164, Z-9); u.rada(150, Z-10, 7)
-    u.plosina(172, 188, Z-13); u.set(180, Z-14, 'y')
-    u.plosina(196, 212, Z-10); u.rada(198, Z-11, 7)
-    u.plosina(220, 236, Z-15); u.rada(222, Z-16, 7)
-
-    for x in (16, 56, 100, 146, 192, 218): u.pruzina(x)
-    for x in (46, 112, 158, 206): u.naZem(x, 'R')
-    for x, y in [(38, Z-14), (90, Z-16), (152, Z-15), (200, Z-17)]:
-        u.set(x, y, 'B')
+    """Noc: celá úroveň stoupá — začíná v údolí a končí mezi hvězdami."""
+    u = Uroven("Cesta ke hvězdám", "night", 250,
+               "Pořád nahoru. Na konci čeká něco jen pro tebe.")
+    h = u.teren([(0,21), (16,21), (26,17), (38,17), (48,21), (62,21),
+                 (76,13), (100,13), (112,19), (132,19), (146,12), (156,12),
+                 (166,16), (180,16), (194,9), (212,9), (226,5), (249,5)])
+    for a, b in ((54,57), (122,125), (174,177)):
+        u.dira(a, b)
+        u.oblouk(a-1, b+1, h[a]-2, 3)
+    u.podzemi(72, 100, 16, vstup=(76,78), vychod=(95,97), podlaha=20)
+    u.rada(80, 19, 7, 2); u.plosina(84, 90, 18); u.set(87, 17, 'y'); u.set(96, 21, 'S')
+    u.podzemi(192, 212, 13, vstup=(195,197), vychod=(207,209), podlaha=17)
+    u.rada(199, 16, 4, 2); u.set(202, 14, 'h'); u.set(208, 18, 'S')
+    # obláčky
+    u.plosina(8, 14, 17);   u.rada(9, 16, 3)
+    u.plosina(18, 25, 13);  u.rada(19, 12, 4)
+    u.plosina(29, 36, 10);  u.set(32, 9, 'y')
+    u.plosina(44, 51, 16);  u.rada(45, 15, 4)
+    u.set(56, 14, 'M')
+    u.plosina(64, 70, 10);  u.rada(65, 9, 3)
+    u.plosina(80, 88, 9);   u.rada(81, 8, 4)
+    u.plosina(92, 99, 5);   u.set(95, 4, 'h')
+    u.plosina(104, 111, 10); u.rada(105, 9, 4)
+    u.plosina(114, 121, 14); u.rada(115, 13, 4)
+    u.set(126, 13, 'V')
+    u.plosina(132, 139, 9);  u.rada(133, 8, 4)
+    u.plosina(144, 153, 7);  u.rada(145, 6, 5)
+    u.plosina(160, 167, 11); u.rada(161, 10, 4)
+    u.set(174, 10, 'M')
+    u.plosina(182, 188, 8);  u.set(185, 7, 'y')
+    u.plosina(198, 206, 5);  u.rada(199, 4, 4)
+    hreben(u, h, 100, 106); hreben(u, h, 156, 160); hreben(u, h, 218, 238)
+    zaklad(u, h, 3, 242, (14, 50, 92, 119, 154, 178, 215),
+           vysavace=(34, 60-1, 90, 116, 168, 205, 230),
+           bodlaky=(30, 31, 84, 85, 129, 130, 150, 151, 222, 223),
+           pruziny=(47-1+17, 135-2), srsni=((40,12), (74,7), (110,6), (158,5), (192,4), (214,4)))
     return u
 
 
@@ -409,15 +485,12 @@ def js(u):
             % (u.jmeno, u.tema, u.napoveda, radky))
 
 
-# Které úrovně už jsou v novém, dlouhém stylu. Zbytek se bere z
-# scripts/urovne_puvodni.js — až se nový styl schválí, seznam se rozšíří
-# a ten soubor se smaže.
-NOVE = [uroven1]
+UROVNE = [uroven1, uroven2, uroven3, uroven4, uroven5]
 
 
 def main():
     korenova = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    urovne = [f() for f in NOVE]
+    urovne = [f() for f in UROVNE]
 
     problemy = 0
     for u in urovne:
@@ -434,18 +507,13 @@ def main():
         return 1
 
     casti = [js(u) for u in urovne]
-    zbytek = os.path.join(korenova, "scripts", "urovne_puvodni.js")
-    if os.path.exists(zbytek):
-        stare = open(zbytek, encoding="utf-8").read()
-        stare = re.sub(r"^/\*[\s\S]*?\*/\s*", "", stare).strip()
-        if stare:
-            casti.append(stare)
-            print(f"  (k tomu {stare.count('name:')} původních úrovní beze změny)")
     blok = "const LEVELS = [\n" + ",\n".join(casti) + "\n];"
     cesta = os.path.join(korenova, "game", "index.html")
     s = open(cesta, encoding="utf-8").read()
     novy, n = re.subn(r"/\* @@LEVELS@@ \*/[\s\S]*?/\* @@KONEC-LEVELS@@ \*/",
-                      "/* @@LEVELS@@ */\n" + blok + "\n/* @@KONEC-LEVELS@@ */",
+                      # lambda, ne řetězec: re.sub si jinak zpětná lomítka v náhradě
+                      # vyloží jako escape a z map zmizí všechny svahy dolů
+                      lambda _: "/* @@LEVELS@@ */\n" + blok + "\n/* @@KONEC-LEVELS@@ */",
                       s, count=1)
     if n != 1:
         print("✗ v game/index.html chybí značky @@LEVELS@@ / @@KONEC-LEVELS@@")
