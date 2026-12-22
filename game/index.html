@@ -64,11 +64,11 @@ const CONFIG = {
   vzkazNadpis: "Případ uzavřen",
   vzkazText: [
     "Krabici nikdo neukradl.",
-    "Jen ji odnesli zabalit",
-    "a dali pod stromeček.",
+    "Jen ji doma zabalili jako dárek.",
+    "Stačilo se zeptat.",
     "",
     "Uvnitř nic nebylo.",
-    "Přesně takovou chtěla."
+    "Konečně dárek, který se povedl."
   ]
 };
 
@@ -640,8 +640,8 @@ try { const v = localStorage.getItem("mnau_variant"); if (v !== null) variantIdx
 const LEVELS = [
 {
   name: "Zahrada", theme: "day",
-  hint: "Skoč do krtčí díry, nebo to vezmi vrchem.|Když držíš směr, kočka se rozběhne.",
-  pohled: "Den první.|Někdo mi vzal krabici.|Byla obyčejná, ale moje.|Stopy vedou přes zahradu.|Jdu po nich.",
+  hint: "Skoč do krtčí díry. Co by se mohlo stát.|Když držíš směr, kočka se rozběhne.",
+  pohled: "Den první.|Někdo mi vzal krabici.|Policie to odmítla řešit.|Prý je to jen krabice.|Beru si případ sama.",
   rows: [
   "                                                                                                                                                                                                                                                                                                                                                                                                                                               ",
   "                                                                                                                                                                                                                                                                                                                                                                                                                                               ",
@@ -681,8 +681,8 @@ const LEVELS = [
 },
 {
   name: "Tmavý les", theme: "forest",
-  hint: "Pozor na trní, to se musí přeskočit.|Pod kořeny vedou chodby s rybičkami.",
-  pohled: "Den druhý.|Krabice v zahradě byla cizí.|Stopy pokračují do lesa.|Sova něco ví, ale mlčí.|Jdu dál.",
+  hint: "Trní bodá. Kdo by to byl řekl.|Pod kořeny vedou chodby s rybičkami.",
+  pohled: "Den druhý.|Krabice v zahradě byla cizí.|Vyslechla jsem trpaslíka.|Nespolupracuje.|Stopy pokračují do lesa.",
   rows: [
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    ",
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    ",
@@ -722,8 +722,8 @@ const LEVELS = [
 },
 {
   name: "Noční město", theme: "city",
-  hint: "Dírami v chodníku se dostaneš do metra.|Pozor na střepy na zemi.",
-  pohled: "Den třetí.|V lese další cizí krabice.|Kartony prý vozí do města.|Tvrdí to holub.|Holubům moc nevěřím.",
+  hint: "Dírami v chodníku se dostaneš do metra.|Jízdenku kočka nemá a mít nebude.",
+  pohled: "Den třetí.|V lese další cizí krabice.|Kartony prý vozí do města.|Mám to od holuba.|Lepší svědek nebyl.",
   rows: [
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         o o o                                                                          ",
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        ========                       o o         o o                   o o o          ",
@@ -763,8 +763,8 @@ const LEVELS = [
 },
 {
   name: "Cizí obývák", theme: "room",
-  hint: "Po policích se dá jít vrchem.|Na kostky nešlapat, bolí to každého.",
-  pohled: "Den čtvrtý.|Stopy končí v cizím bytě.|Majitel není doma.|Vysavač ano.|Prohledám i police.",
+  hint: "Po policích se dá jít vrchem.|Na kostky nešlapat. Víš proč.",
+  pohled: "Den čtvrtý.|Stopy končí v cizím bytě.|Vloupání to není.|Bylo otevřené okno.|Hrnek na stole už tak ležel.",
   rows: [
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            ",
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            ",
@@ -804,8 +804,8 @@ const LEVELS = [
 },
 {
   name: "Noční hory", theme: "night",
-  hint: "Po obláčcích se dá jít vrchem.|Cestu jeskyněmi osvětlují krystaly.",
-  pohled: "Den pátý.|V bytě byl jen účet za mašli|a mapa cesty přes hory.|Kdo dává na krabici mašli?|Do rána to zjistím.",
+  hint: "Po obláčcích se dá jít vrchem.|Fyzika proti tomu nic nenamítala.",
+  pohled: "Den pátý.|V bytě jen účet za mašli|a mapa cesty přes hory.|Samozřejmě přes hory.|Nikdy to není vedle v pokoji.",
   rows: [
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                         ========                                        =====      =====                   ========                                                                                                                           o o o                   o o o                        ",
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              =======                 =======                       ",
@@ -845,8 +845,8 @@ const LEVELS = [
 },
 {
   name: "Vánoce", theme: "xmas",
-  hint: "Pod sněhem jsou schované chodby.|Na led pozor, ten bodá.",
-  pohled: "Den šestý.|Za horami stojí náš dům.|Stopy vedou rovnou dovnitř.|Takže to byl někdo od nás.|Jdu si pro ni.",
+  hint: "Pod sněhem jsou schované chodby.|Led klouže jen na pohled. Zato bodá.",
+  pohled: "Den šestý.|Za horami stojí náš dům.|Obešla jsem půl světa,|abych došla domů.|Profesionální práce.",
   rows: [
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     ",
   "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     ",
@@ -3044,10 +3044,10 @@ function ikonaZvuku(ztlumeno) {
 
 /* Kočka své úrovně komentuje. */
 const HLASKY = {
-  pauza: ["Stopy neutečou.", "Hanička přemýšlí. Nebo spí.", "Přestávka na svačinu.", "Hanička sleduje holuba."],
-  au: ["Nic se nestalo. Nikdo to neviděl.", "To bylo schválně.", "Do záznamu to psát nebudu.", "Ještě mám osm životů."],
+  pauza: ["Zločin počká.", "Hanička přemýšlí. Vypadá to jako spánek.", "Přestávka na svačinu. Třetí dnes.", "Vyšetřování uvízlo na parapetu.", "Stopy neutečou. Holub možná."],
+  au: ["Nic se nestalo. Nikdo to neviděl.", "To bylo schválně.", "Skvělý plán. Příště jiný.", "Kočky prý padají na nohy. Prý.", "Ještě osm životů. Času dost.", "Tohle v záznamu nebude."],
   // jedna ke každé úrovni, v pořadí
-  cil: ["Cizí. Smrdí po krtkovi.", "Cizí. A vlhká.", "Cizí. Byla od pizzy.", "Skoro. Ale ne.", "Cizí. Uvnitř kus mašle.", "Moje."]
+  cil: ["Cizí. Krtek má alibi.", "Cizí. Houby o ničem nevědí.", "Cizí. Byla od pizzy. Bez pizzy.", "Cizí. Zato pohodlná.", "Cizí. Uvnitř kus mašle. Hm.", "Moje. Že to ale trvalo."]
 };
 const hlaska = (druh, i) => HLASKY[druh][Math.abs(i)%HLASKY[druh].length];
 
@@ -3103,11 +3103,11 @@ function polaroid(x, y, w, uhel, i, o) {
 const KOCKA_MENU = { x:196, y:380, s:3.1 };
 const drbani = { drzi:false, tah:0, slast:0, nervy:0, uraz:0, vrni:0, chlup:0, t:0, pochvala:0, text:"", textT:0, cast:[], pocet:0, ...KLID };
 const VETY = {
-  libi:   ["Hm. Pokračuj.", "Víc za uchem.", "Vlevo. Ještě kousek.", "Na tohle si zvyknu."],
-  bricho: ["Břicho ne.", "Varovala jsem tě."],
-  ocas:   ["Ocas je můj.", "Pusť."],
-  dost:   ["A dost.", "Tohle si zapíšu.", "Teď nemám čas."],
-  konec:  ["Kdo řekl přestat?", "To je všechno?"]
+  libi:   ["Hm. Ujde to.", "Víc za uchem.", "Vlevo. To druhé vlevo.", "Máš zkušební dobu.", "Nepřestávej. Rozkaz."],
+  bricho: ["Břicho je past.", "Varovala jsem tě."],
+  ocas:   ["Ocas není hračka.", "Pusť."],
+  dost:   ["A dost.", "Jdeš do záznamu.", "Volám právníka.", "Teď nemám čas."],
+  konec:  ["Kdo řekl přestat?", "To je všechno?", "Slabé. Dva z deseti."]
 };
 function rekni(druh) { const v = VETY[druh]; drbani.text = v[drbani.pocet++ % v.length]; drbani.textT = 2.2; }
 /** Které místo kočky je pod kurzorem? */
@@ -3204,7 +3204,7 @@ function drawMenu(t) {
   fix((vybrana+1) + ". " + LEVELS[vybrana].name, 14, -36, 31, "#9a3b34", "center", true);
   LEVELS[vybrana].hint.split("|").forEach((r, k) => fix(r, 14, -5 + k*19, 15, PEN));
   if (v) { fix("nejlepší čas " + cas(v.cas) + "    rybičky " + v.ryby, -14, 45, 13.5, "#7a5a60"); for (let k = 0; k < 3; k++) drawZvonek(150 + k*20, 44, .72, k < (v.zvonky||0)); }
-  else fix("zatím neprohledáno", 14, 45, 13.5, "#a08085");
+  else fix("zatím neprohledáno, podezřelé", 14, 45, 13.5, "#a08085");
   g.restore();
 
   const pulse = 1 + Math.sin(t*4)*.02;
