@@ -17,7 +17,8 @@
     "test:sound": "electron scripts/test-sound.js",
     "test:live": "electron scripts/test-update-live.js",
     "levels": "python3 scripts/levels.py",
-    "test:urovne": "electron scripts/test-urovne.js"
+    "test:urovne": "electron scripts/test-urovne.js",
+    "test:pruziny": "electron scripts/test-pruziny.js"
   },
   "mnau": {
     "owner": "jirischor98-netizen",

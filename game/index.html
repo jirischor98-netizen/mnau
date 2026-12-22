@@ -787,6 +787,8 @@ function moveAndCollide(e, dt) {
   // --- svisle
   e.y += e.vy * dt;
   e.onGround = false;
+  const vyPred = e.vy;                       // směr pohybu před nárazem — platí pro všechny dlaždice
+  let pruzina = -1;
   {
     const left = e.x - e.w/2 + 3, right = e.x + e.w/2 - 3;
     const top = e.y - e.h, bottom = e.y;
@@ -798,22 +800,25 @@ function moveAndCollide(e, dt) {
         const ty = cy*TILE;
         if (uSvahu(cx,cy) && Math.floor(e.x/TILE) !== cx) continue;
         if (isSolid(c)) {
-          if (e.vy > 0) {
-            e.y = ty;
-            if (c === "S" && e === player) {        // pružina: vystřelí o patro výš
-              e.vy = -P.SPRING; e.jumps = 0; e.squash = 0.7; e.flip = 1;
-              e.springFly = true;      // dokud stoupá, platí lehká gravitace
-              springT[cy * L.w + cx] = 0.001;       // stlačení pružiny se dokreslí
-              Snd.spring();
-              ring(e.x, e.y, "rgba(255,214,102,.95)", 46, 0.4);
-              puff(e.x, e.y, 8, "#ffe9a8", 130, 90);
-            } else { e.vy = 0; e.onGround = true; }
+          if (vyPred > 0) {
+            e.y = ty; e.vy = 0; e.onGround = true;
+            if (c === "S" && e === player) pruzina = cy * L.w + cx;
           }
-          else if (e.vy < 0) { e.y = ty + TILE + e.h; e.vy = 0; }
+          else if (vyPred < 0) { e.y = ty + TILE + e.h; e.vy = 0; }
         } else if (c === "=") {
-          if (e.vy > 0 && prevBottom <= ty + 2) { e.y = ty; e.vy = 0; e.onGround = true; }
+          if (vyPred > 0 && prevBottom <= ty + 2) { e.y = ty; e.vy = 0; e.onGround = true; }
         }
       }
+    }
+    // Odraz až po projití všech dlaždic. Kdyby se rychlost otočila uprostřed,
+    // země hned vedle pružiny by se vyhodnotila jako strop a srazila kočku pod sebe.
+    if (pruzina >= 0) {
+      e.vy = -P.SPRING; e.onGround = false; e.jumps = 0; e.squash = 0.7; e.flip = 1;
+      e.springFly = true;                    // dokud stoupá, platí lehká gravitace
+      springT[pruzina] = 0.001;              // stlačení pružiny se dokreslí
+      Snd.spring();
+      ring(e.x, e.y, "rgba(255,214,102,.95)", 46, 0.4);
+      puff(e.x, e.y, 8, "#ffe9a8", 130, 90);
     }
   }
 
