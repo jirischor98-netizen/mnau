@@ -407,7 +407,8 @@ function hitTest(p) {
   return null;
 }
 
-cvs.addEventListener("pointermove", ev => { hoverId = hitTest(toLogical(ev)); });
+let mysX = VW;
+cvs.addEventListener("pointermove", ev => { const p = toLogical(ev); mysX = p.x; hoverId = hitTest(p); });
 cvs.addEventListener("pointerleave", () => { hoverId = null; });
 cvs.addEventListener("pointerdown", ev => {
   Snd.init(); Snd.resume();
@@ -701,6 +702,7 @@ const player = {
   onGround:false, facing:1, rozbeh:0, svah:0, jumps:0, coyote:0, buffer:0, jumpHeld:false,
   // --- stav animace
   runPhase:0,        // fáze kroku vázaná na UJETOU VZDÁLENOST, ne na čas
+  uhel:0,            // kam je kočka natočená
   faceLerp:1,        // plynulé otáčení místo okamžitého překlopení
   earA:0, earV:0,    // pružina uší (dojezd)
   tailA:0, tailV:0,  // pružina ocasu
@@ -1014,7 +1016,10 @@ function updateCatAnim(p, dt) {
   if (p.onGround) p.runPhase += Math.abs(p.vx) * dt / 46;
 
   // plynulé otočení
-  p.faceLerp = lerp(p.faceLerp, p.facing, 1 - Math.pow(0.0001, dt));
+  // natočení je úhel (0 = doprava, π = doleva), otočka trvá čtvrt vteřiny
+  const cil = p.facing > 0 ? 0 : Math.PI, zbyva = cil - p.uhel;
+  p.uhel += clamp(zbyva, -12.5*dt, 12.5*dt);
+  p.faceLerp = Math.cos(p.uhel);
 
   // uši: reagují na svislé zrychlení a na běh
   const cilUsi = clamp(-p.vy / 900, -0.5, 0.5) + (rychlost / P.MAX) * 0.18;
@@ -1059,6 +1064,12 @@ function updateCatAnim(p, dt) {
  * hlava); každá vrstva má společný tmavý obrys, takže drží tvar na jakémkoli
  * pozadí. Vzor kožíšku se kreslí oříznutý do těla, ocasu a hlavy.
  */
+/** Barva mezi a (0) a b (1), obě #rrggbb. */
+function prolni(a, b, u) {
+  const k = i => Math.round(lerp(parseInt(a.substr(i,2),16), parseInt(b.substr(i,2),16), u));
+  return "rgb(" + k(1) + "," + k(3) + "," + k(5) + ")";
+}
+
 function drawCat(px, py, facing, opts) {
   const o = opts || {}, V = VARIANTS[o.kabat === undefined ? variantIdx : o.kabat];
   const t = o.t || 0, run = o.run || 0, air = o.air || 0, sq = o.squash || 1;
@@ -1066,7 +1077,13 @@ function drawCat(px, py, facing, opts) {
   const faze = A.runPhase || 0, flip = A.flip || 0, land = A.land || 0, earA = A.earA || 0;
   const sit = o.sed !== undefined ? o.sed : (A.sit || 0);
   const tailA = o.anim ? A.tailA : Math.sin(t*1.6)*.25;
-  const smer = o.anim ? A.faceLerp : facing;
+  /* Natočení: ot = 1 doprava, 0 čelem k hráči, −1 doleva. Otočka jde vždycky
+     přes pohled zepředu. Trup se kreslí zrcadlově podle strany a mezi bokem
+     a předkem se prolíná podle `bok`; hlava se nezrcadlí, jen po ní putuje
+     obličej — proto to působí prostorově a ne jako překlopená kartička.     */
+  const ot = o.smer !== undefined ? o.smer : o.anim ? A.faceLerp : facing;
+  const strana = ot < 0 ? -1 : 1, bok = Math.abs(ot), celo = Math.sqrt(Math.max(0, 1 - ot*ot));
+  const natoc = (zepredu, zboku) => zepredu + (zboku-zepredu)*bok;
   const mix = (a, b) => a + (b-a)*sit;                 // stoj → sed
 
   g.save();
@@ -1075,9 +1092,8 @@ function drawCat(px, py, facing, opts) {
   g.fillStyle = "rgba(25,10,40," + (air ? .1 : .22) + ")";
   g.beginPath(); g.ellipse(0, 1, air ? 14 : 18, 4, 0, 0, 7); g.fill();
   if (flip > 0) { g.translate(0, -19); g.rotate(facing*flip*Math.PI*2); g.translate(0, 19); }
-  // v půlce otočky je kočka „na hraně“, ale nikdy nezmizí
-  const sx = Math.abs(smer) < .25 ? .25*(smer < 0 ? -1 : 1) : clamp(smer, -1, 1);
-  g.scale(sx*sq, 1/sq);
+  g.scale(sq, 1/sq);
+  g.save(); g.scale(strana, 1);                         // trup, nohy a ocas
   g.lineCap = g.lineJoin = "round";
 
   const klus = Math.sin(faze*Math.PI*4)*run*(air ? 0 : 1), dech = Math.sin(t*2.6)*(1-run);
@@ -1103,6 +1119,7 @@ function drawCat(px, py, facing, opts) {
     const w = tailA + Math.sin(t*2.2)*.12, b = run*(air ? .6 : 1);
     const B = [[mix(-12,-11), mix(-12,-5)], [mix(-24-b*4,-27), mix(-9+w*4,-6)],
                [mix(-28-b*4+w*4,-24), mix(-26+b*8+w*10,3)], [mix(-19-b*9+w*12,-3+w*3), mix(-37+b*11+w*8,-1.5)]];
+    for (const q of B) q[0] *= bok;                    // zepředu trčí rovně zpoza zad
     const bod = u => { const v = 1-u; return [0,1].map(k => v*v*v*B[0][k] + 3*v*v*u*B[1][k] + 3*v*u*u*B[2][k] + u*u*u*B[3][k]); };
     const N = 22, sirka = u => 3.5 - u*.9;
     const kruhy = pr => { for (let i = 0; i <= N; i++) { const u = i/N, [x,y] = bod(u); g.fillStyle = pr ? obrys : u > .8 ? V.spicka : V.pruhy && Math.floor(u*11)%3 === 1 ? V.pruhy : V.ocas || V.srst; g.beginPath(); g.arc(x, y, sirka(u) + (pr ? OB/2 : 0), 0, 7); g.fill(); } };
@@ -1110,60 +1127,74 @@ function drawCat(px, py, facing, opts) {
   };
 
   // ---- nohy: krátké, s kulatou tlapkou; v běhu jdou po dráze kroku
-  const noha = (kx, posun, barva, ponozka, zadni) => {
+  const noha = (podel, posun, barva, ponozka, zadni, blizsi) => {
+    const kx = podel*bok + (blizsi ? -1 : 1)*(zadni ? 6.4 : 4.6)*celo;   // zepředu stojí páry vedle sebe
     let fx, fy, ky = -9 + by;
-    if (air > 0)      { fx = kx + (zadni ? -5 : 5); fy = zadni ? -1.5 : -6; }
-    else if (air < 0) { fx = kx + (zadni ? -2 : 4); fy = -.5; }
-    else { const f = footPos(faze + posun, 7 + run*12, 1 + run*6); fx = kx + f.x*run; fy = f.y*run; }
-    fx = mix(fx, zadni ? kx + 5 : kx - 1); fy = mix(fy, 0); ky = mix(ky, zadni ? -4 : -11);
+    if (air > 0)      { fx = kx + (zadni ? -5 : 5)*bok; fy = zadni ? -1.5 : -6; }
+    else if (air < 0) { fx = kx + (zadni ? -2 : 4)*bok; fy = -.5; }
+    else { const f = footPos(faze + posun, 7 + run*12, 1 + run*6); fx = kx + f.x*run*bok; fy = f.y*run; }
+    fx = mix(fx, zadni ? kx + 5*bok : kx - bok); fy = mix(fy, 0); ky = mix(ky, zadni ? -4 : -11);
     const cesta = () => { const u = Math.atan2(fy-3-ky, fx-kx), c = Math.sin(u)*3.3, s = Math.cos(u)*3.3;
       g.moveTo(kx-c, ky+s); g.lineTo(fx-c, fy-3+s); g.lineTo(fx+c, fy-3-s); g.lineTo(kx+c, ky-s); g.closePath(); };
-    const tlapka = () => g.ellipse(fx+1.2, fy-2.6, 4.7, 3.1, 0, 0, 7);
-    return { tvary: [[cesta, barva], [tlapka, ponozka]], fx, fy };
+    const tlapka = () => g.ellipse(fx+1.2*bok, fy-2.6, natoc(4.1,4.7), 3.1, 0, 0, 7);
+    return { tvary: [[cesta, barva], [tlapka, ponozka]], fx, fy, kx };
   };
-  const prstiky = n => { g.strokeStyle = obrys; g.globalAlpha = .5; g.lineWidth = .9; g.beginPath(); for (const d of [1.8, 4]) { g.moveTo(n.fx+d, n.fy-2.6); g.lineTo(n.fx+d, n.fy-.9); } g.stroke(); g.globalAlpha = 1; };
+  const prstiky = n => { g.strokeStyle = obrys; g.globalAlpha = .5; g.lineWidth = .9; g.beginPath(); for (const d of [natoc(-1.3,1.8), natoc(1.3,4)]) { g.moveTo(n.fx+d, n.fy-2.6); g.lineTo(n.fx+d, n.fy-.9); } g.stroke(); g.globalAlpha = 1; };
 
-  if (sit < .5) ocas();
-  g.save(); g.translate(0,-16); g.rotate(naklon); g.translate(0,16);
-  const n1 = noha(-7.5, .5, V.stin, V.tlapkyStin || V.stin, true), n2 = noha(6.5, .08, V.stin, V.tlapkyStin || V.stin, false);
-  vrstva([...n1.tvary, ...n2.tvary]);
+  const ocasVzadu = sit < .5 || bok < .5;
+  if (ocasVzadu) ocas();
+  g.save(); g.translate(0,-16); g.rotate(naklon*bok); g.translate(0,16);
+  // odstín vzdálenějších nohou mizí, jak se kočka natáčí čelem
+  const vzd = (tm, sv) => prolni(sv, tm, bok);
+  const nb = V.nohy || V.srst, stTl = V.tlapkyStin || V.stin;
+  const n1 = noha(-7.5, .5, vzd(V.stin, nb), vzd(stTl, V.tlapky), true, false), n2 = noha(6.5, .08, vzd(V.stin, nb), vzd(stTl, V.tlapky), false, false);
+  const n3 = noha(-8.5, 0, nb, V.tlapky, true, true), n4 = noha(8.5, .58, nb, V.tlapky, false, true);
+  // z boku: vzdálený pár za tělem, bližší před ním; zepředu: zadní za, přední před
+  const zpredu = bok < .5;
+  vrstva(zpredu ? [...n1.tvary, ...n3.tvary] : [...n1.tvary, ...n2.tvary]);
 
   // ---- trup
   const d = dech*.5;
   vrstva([[() => {
-    g.moveTo(mix(-15.5,-14), mix(-11,-5)+by);
-    g.bezierCurveTo(mix(-17,-16), mix(-22,-17)+by-d, mix(-7,-8), mix(-24.5,-28)+by-d, mix(3,3), mix(-23.5,-28)+by-d);
-    g.bezierCurveTo(mix(13,12), mix(-23,-28)+by-d, mix(16,14), mix(-15,-14)+by, mix(13,11), mix(-8,-4)+by);
-    g.bezierCurveTo(mix(10,9), mix(-3.5,0)+by, mix(-12,-12), mix(-3.5,.5)+by, mix(-15.5,-14), mix(-11,-5)+by);
+    // vlevo profil trupu, vpravo jeho podoba zepředu (souměrná hruška)
+    const X = (z, a, b) => natoc(z, mix(a, b));
+    g.moveTo(X(-10.5,-15.5,-14), mix(-11,-5)+by);
+    g.bezierCurveTo(X(-11.5,-17,-16), mix(-22,-17)+by-d, X(-7,-7,-8), mix(-24.5,-28)+by-d, X(0,3,3), mix(-23.5,-28)+by-d);
+    g.bezierCurveTo(X(7,13,12), mix(-23,-28)+by-d, X(11.5,16,14), mix(-15,-14)+by, X(10.5,13,11), mix(-8,-4)+by);
+    g.bezierCurveTo(X(9,10,9), mix(-3.5,0)+by, X(-9,-12,-12), mix(-3.5,.5)+by, X(-10.5,-15.5,-14), mix(-11,-5)+by);
   }, V.srst, () => {
     g.translate(0, by);
-    if (V.skvrny) { skvrna(V.skvrny[0], -10, -20, 9, 8, .3); skvrna(V.skvrny[1], 2, -24, 6, 6, 0); }
-    if (V.pruhy) for (const x of [-11,-5.5,0]) tah(V.pruhy, 2.5, x, mix(-27,-30), x-2.5, mix(-19,-21), x-.5, mix(-14.5,-15));
-    skvrna(V.brisko, mix(0,8), mix(-3,-4), mix(13,6), mix(4.5,12), 0);
-    skvrna(V.brisko, mix(11,9), -14, 5.5, 8, -.2);
+    g.globalAlpha = bok;                               // vzor na bocích zepředu není vidět
+    if (V.skvrny) { skvrna(V.skvrny[0], -10*bok, -20, 9, 8, .3); skvrna(V.skvrny[1], 2*bok, -24, 6, 6, 0); }
+    if (V.pruhy) for (const x of [-11,-5.5,0]) tah(V.pruhy, 2.5, x*bok, mix(-27,-30), (x-2.5)*bok, mix(-19,-21), (x-.5)*bok, mix(-14.5,-15));
+    g.globalAlpha = 1;
+    skvrna(V.brisko, mix(0,8)*bok, mix(-3,-4), natoc(6, mix(13,6)), mix(4.5,12), 0);
+    skvrna(V.brisko, mix(11,9)*bok, -14, natoc(6.5,5.5), natoc(10,8), -.2*bok);
     g.fillStyle = svisle(-28, -2, "rgba(255,255,255,.22)", "rgba(255,255,255,0)", "rgba(60,20,70,.2)"); g.fillRect(-20,-32,40,36);
   }]]);
-  const n3 = noha(-8.5, 0, V.nohy || V.srst, V.tlapky, true), n4 = noha(8.5, .58, V.nohy || V.srst, V.tlapky, false);
-  if (sit > .5) vrstva([[() => g.ellipse(-6, -7, 8.5, 7.5, -.2, 0, 7), V.srst]]);
-  for (const n of [n3, n4]) { vrstva(n.tvary); prstiky(n); }
+  if (sit > .5) vrstva((zpredu ? [-1,1] : [0]).map(m => [() => g.ellipse(zpredu ? m*7.5 : -6*bok, -7+Math.abs(m)*1.5, natoc(5,8.5), natoc(6.5,7.5), -.2*bok, 0, 7), V.srst]));
+  for (const n of zpredu ? [n2, n4] : [n3, n4]) { vrstva(n.tvary); prstiky(n); }
   // stehno splyne s trupem — zakrýt obrys, kde noha vyrůstá z těla
-  g.fillStyle = V.srst; g.beginPath(); g.ellipse(-8.6, mix(-10.5,-8)+by, 4.6, 4.2, 0, 0, 7); g.fill();
-  g.fillStyle = V.brisko; g.beginPath(); g.ellipse(8.6, mix(-11,-13)+by, 3.6, 3.6, 0, 0, 7); g.fill();
-  if (sit >= .5) ocas();
+  if (!zpredu) { g.fillStyle = V.srst; g.beginPath(); g.ellipse(n3.kx-.1, mix(-10.5,-8)+by, 4.6, 4.2, 0, 0, 7); g.fill(); }
+  g.fillStyle = V.brisko; for (const n of zpredu ? [n2, n4] : [n4]) { g.beginPath(); g.ellipse(n.kx+.1, mix(-11,-13)+by, 3.6, 3.6, 0, 0, 7); g.fill(); }
+  if (!ocasVzadu) ocas();
 
+  g.restore(); g.restore();                            // konec zrcadlené části
+  g.save(); g.translate(0,-16); g.rotate(naklon*ot); g.translate(0,16);
   // ---- obojek s rolničkou
-  g.strokeStyle = obrys; g.lineWidth = 6; g.beginPath(); g.arc(6.5, -30+by-sit*3, 11.5, .35, 2.5); g.stroke();
+  g.strokeStyle = obrys; g.lineWidth = 6; g.beginPath(); g.arc(6.5*ot, -30+by-sit*3, 11.5, .5-.15*ot, 2.64-.14*ot); g.stroke();
   g.strokeStyle = V.obojek; g.lineWidth = 3.2; g.stroke();
-  const rx = 8 + tailA*1.5, ry = -16.4 + by - sit*3;
+  const rx = 8*ot + tailA*1.5*strana*bok, ry = -16.4 + by - sit*3;
   g.fillStyle = obrys; g.beginPath(); g.arc(rx, ry, 3.9, 0, 7); g.fill(); g.fillStyle = "#ffd257"; g.beginPath(); g.arc(rx, ry, 2.7, 0, 7); g.fill();
   g.fillStyle = obrys; g.beginPath(); g.arc(rx, ry+.9, .8, 0, 7); g.fill(); g.fillStyle = "#fff6cf"; g.beginPath(); g.arc(rx-.9, ry-1, .8, 0, 7); g.fill();
 
   // ---- hlava
-  g.translate(5.5, -34 + by*.7 - dech*.6 - sit*3);
-  g.rotate(-naklon*.6 + Math.sin(t*1.5)*.035 + run*.03);
+  g.translate(5.5*ot, -34 + by*.7 - dech*.6 - sit*3);
+  g.rotate(-naklon*.6*ot + Math.sin(t*1.5)*.035 + run*.03*ot);
+  const posun = 2.6*(ot-1);                            // o kolik se obličej posune po hlavě
   const ucho = m => {
-    const sklon = (m < 0 ? -1 : -1)*earA*.35 + (Math.sin(t*.9) > .985 ? m*.12 : 0), c = Math.cos(sklon), s = Math.sin(sklon);
-    const R = (x, y) => [m*9 + x*m*c - (y+7)*s, -7 + x*m*s + (y+7)*c];
+    const sklon = -earA*.35*ot + (Math.sin(t*.9) > .985 ? m*.12 : 0), c = Math.cos(sklon), s = Math.sin(sklon);
+    const R = (x, y) => [m*9 - ot*.9 + x*m*c*(1 - .1*m*ot) - (y+7)*s, -7 + x*m*s + (y+7)*c];
     const tvar = k => () => { g.moveTo(...R(-7.5*k, -6)); g.quadraticCurveTo(...R(-3*k, -16*k-1), ...R(3.8*k, -21*k)); g.quadraticCurveTo(...R(7.6*k, -14*k), ...R(6.2*k, -1)); g.closePath(); };
     return [tvar(1), tvar(.62)];
   };
@@ -1179,31 +1210,35 @@ function drawCat(px, py, facing, opts) {
       g.bezierCurveTo(-16.5, -1, -14.5, -7, -9.5, -10); g.closePath();
     }, V.srst, () => {
       if (V.skvrny) { skvrna(V.skvrny[0], 12, -7, 9, 9, .4); skvrna(V.skvrny[1], -12, -9, 8.5, 7, -.4); }
+      g.save(); g.translate(posun, 0);
       if (V.maska) { g.save(); g.filter = "none"; for (const [q, a] of [[1.25,.35],[1.1,.5],[.92,1]]) { g.globalAlpha = a; skvrna(V.maska, 2.5, 3, 10.5*q, 8.5*q); } g.restore(); }
-      if (V.pruhy) { tah(V.pruhy, 2.4, 2.4,-15, 2.6,-10, 2.4,-6.8); tah(V.pruhy, 2.2, -3,-15, -2.6,-11, -1.8,-8); tah(V.pruhy, 2.2, 7.8,-14, 7,-11, 6.4,-8);
-        for (const m of [-1,1]) { tah(V.pruhy, 2, m*17,-1, m*14,-.6, m*12.4,.4); tah(V.pruhy, 2, m*17,3.4, m*14.6,3.4, m*13,4); } }
+      if (V.pruhy) { tah(V.pruhy, 2.4, 2.4,-15, 2.6,-10, 2.4,-6.8); tah(V.pruhy, 2.2, -3,-15, -2.6,-11, -1.8,-8); tah(V.pruhy, 2.2, 7.8,-14, 7,-11, 6.4,-8); }
       if (V.lysinka) { g.fillStyle = V.brisko; g.beginPath(); g.moveTo(2.6,-9); g.quadraticCurveTo(4,-1,8,4); g.lineTo(-3,4); g.quadraticCurveTo(1.4,-1,2.6,-9); g.fill(); }
       if (!V.maska) { skvrna(V.brisko, -.8, 7.4, 6.2, 5); skvrna(V.brisko, 6, 7.4, 6.2, 5); }
+      g.restore();
+      if (V.pruhy) for (const m of [-1,1]) { const z = (1 + m*ot)*.8; tah(V.pruhy, 2, m*17,-1, m*(14+z),-.6, m*(12.4+z),.4); tah(V.pruhy, 2, m*17,3.4, m*(14.6+z),3.4, m*(13+z),4); }
       g.fillStyle = svisle(-14, 13, "rgba(255,255,255,.25)", "rgba(255,255,255,0)", "rgba(60,20,70,.12)"); g.fillRect(-20,-16,40,32);
     }]
   ]);
 
   // ---- obličej (mírně natočený po směru)
   const radost = A.happy > 0, linka = V.maska ? "#2b1a24" : obrys;
-  g.fillStyle = "rgba(255,110,140,.38)"; for (const x of [-9.4, 13]) { g.beginPath(); g.ellipse(x, 5, 2.9, 1.9, 0, 0, 7); g.fill(); }
-  for (const x of [-4.2, 9]) {
+  g.fillStyle = "rgba(255,110,140,.38)"; for (const m of [-1, 1]) { g.beginPath(); g.ellipse(m*11.2 + 1.8*ot, 5, 2.9 - m*ot*.4, 1.9, 0, 0, 7); g.fill(); }
+  for (const m of [-1, 1]) {
+    const x = m*6.6 + 2.4*ot, uz = 1 - Math.max(0, m*ot)*.1;   // vzdálenější oko je o kousek užší
     if (o.blink || radost) {
       g.strokeStyle = V.tmava || V.maska ? "#f8ecff" : linka; g.lineWidth = 1.8; g.beginPath();
       if (radost) { g.moveTo(x-3.4, 1.6); g.quadraticCurveTo(x, -3.6, x+3.4, 1.6); } else { g.moveTo(x-3.4, .2); g.quadraticCurveTo(x, 2.8, x+3.4, .2); }
       g.stroke(); continue;
     }
     const vy = air < 0 ? 5 : 4.5;                      // při pádu vykulí oči
-    skvrna(linka, x, 0, 4.4, vy+.7);
-    g.fillStyle = svisle(-4, 5, V.okoTm, V.oko); g.beginPath(); g.ellipse(x, .2, 3.5, vy-.2, 0, 0, 7); g.fill();
-    skvrna("#1d1428", x+.5, .2, air < 0 ? 2.5 : 2.1 - run*.4, vy-1.1);
+    skvrna(linka, x, 0, 4.4*uz, vy+.7);
+    g.fillStyle = svisle(-4, 5, V.okoTm, V.oko); g.beginPath(); g.ellipse(x, .2, 3.5*uz, vy-.2, 0, 0, 7); g.fill();
+    skvrna("#1d1428", x+.5*ot, .2, air < 0 ? 2.5 : 2.1 - run*.4, vy-1.1);
     skvrna("#fff", x+1.6, -1.8, 1.35, 1.5); skvrna("rgba(255,255,255,.75)", x-1.1, 2.1, .7, .7);
-    g.strokeStyle = linka; g.lineWidth = 1.3; g.beginPath(); const m = x < 0 ? -1 : 1; g.moveTo(x+m*3.4, -3); g.lineTo(x+m*5.6, -4.6); g.stroke();
+    g.strokeStyle = linka; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x+m*3.4, -3); g.lineTo(x+m*5.6, -4.6); g.stroke();
   }
+  g.save(); g.translate(posun, 0);
   g.fillStyle = V.cumak; g.beginPath(); g.moveTo(.7, 3.6); g.quadraticCurveTo(2.6, 2.9, 4.5, 3.6); g.quadraticCurveTo(4, 5.6, 2.6, 5.9); g.quadraticCurveTo(1.2, 5.6, .7, 3.6); g.fill();
   g.strokeStyle = V.maska ? "#e9d8cf" : V.tmava ? "#2a2238" : linka; g.lineWidth = 1.15;
   if (air > 0) { g.fillStyle = "#8c2f4b"; g.beginPath(); g.ellipse(2.6, 8.3, 1.9, 2, 0, 0, 7); g.fill(); g.stroke(); }   // „mňau“
@@ -1211,6 +1246,7 @@ function drawCat(px, py, facing, opts) {
   g.strokeStyle = V.tmava ? "rgba(240,230,255,.6)" : "rgba(75,42,53,.45)"; g.lineWidth = .8; g.beginPath();
   for (const m of [-1,1]) for (const k of [0,1]) { const x = 2.4 + m*9.5; g.moveTo(x, 6 + k*1.9); g.quadraticCurveTo(x+m*5, 5.2+k*2.6, x+m*9.5, 4.4+k*4 + earA*2); }
   g.stroke();
+  g.restore();
   g.restore();
   g.restore();
 }
@@ -2383,7 +2419,7 @@ function panel(x,y,w,h) {
 /** Miniatura prostředí do výběru úrovní. Kreslí se nejvýš jedna za snímek
     a kulisy, které si k tomu připravila, zase zahodí — jinak by menu drželo
     v paměti pozadí všech úrovní najednou. */
-let nahledHotov = false;
+let nahledHotov = false, menuUhel = 0;
 function nahled(theme) {
   const id = "nahled" + theme;
   if (kresby[id]) return kresby[id];
@@ -2421,7 +2457,9 @@ function drawMenu(t) {
 
   // kočka ve vybraném kabátku, dost velká, aby bylo co vybírat
   g.save(); g.translate(190, VH-86); g.scale(3.1, 3.1);
-  drawCat(0, 0, 1, { t, blink: Math.sin(t*1.4) > 0.97, sed: clamp(Math.sin(t*.45)*4 + .5, 0, 1) });
+  // otáčí se za myší — i na výběru kabátku je tak vidět ze všech stran
+  menuUhel = lerp(menuUhel, Math.acos(clamp((mysX-190)/170, -1, 1)), .12);
+  drawCat(0, 0, 1, { t, smer: Math.cos(menuUhel), blink: Math.sin(t*1.4) > 0.97, sed: clamp(Math.sin(t*.45)*4 + .5, 0, 1) });
   g.restore();
   panel(80, 206, 220, 50);
   textShadow(VARIANTS[variantIdx].name, 190, 231, 21, "#fff");
