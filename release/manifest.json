@@ -1,19 +1,19 @@
 {
-  "gameVersion": "2.1.0",
+  "gameVersion": "2.1.1",
   "appVersion": "1.0.0",
   "appDownloadUrl": "https://github.com/jirischor98-netizen/mnau/releases/latest",
-  "published": "2026-12-22T14:10:13.892Z",
+  "published": "2026-12-22T14:58:39.201Z",
   "files": [
     {
       "path": "index.html",
       "url": "https://raw.githubusercontent.com/jirischor98-netizen/mnau/main/game/index.html",
-      "sha256": "e61819c64fa4baaecd72cbe98ed691c1c8b3b7b0fc6ac0e49094242bee5b6271",
-      "bytes": 374878
+      "sha256": "34fe82cdc26f0eb83cd4a58199a1b67b74fb92c6dccbcc93e5547922693fb2ff",
+      "bytes": 374755
     },
     {
       "path": "version.json",
       "url": "https://raw.githubusercontent.com/jirischor98-netizen/mnau/main/game/version.json",
-      "sha256": "dc8a08a0c3d2b1f1223923f4617b71b8e90bf9db6dc45b745d7818c7e66eba35",
+      "sha256": "dcb05e353e7f6ca7069a64369cbfc427a79300e82833a2f42670a4408471faeb",
       "bytes": 25
     }
   ]

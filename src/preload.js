@@ -101,10 +101,10 @@ function render(p) {
   if (p.kind === "game-ready") {
     showToast({
       title: p.text,
-      sub: "Stáhla se na pozadí. Projeví se po restartu hry — o postup nepřijdeš, ukládá se do prohlížeče.",
+      sub: "Už je stažená, stačí hru restartovat. Postup ti zůstane.",
       actions: [
         { label: "Restartovat teď", run: () => ipcRenderer.invoke("mnau:restart") },
-        { label: "Až příště", ghost: true }
+        { label: "Později", ghost: true }
       ]
     });
   } else if (p.kind === "app-update") {
