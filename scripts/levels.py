@@ -490,16 +490,6 @@ def uroven1():
         "Milí doma,|trávník je měkký a žáby drzé.|Našla jsem díru do podzemí.|Vlezla jsem do ní. Samozřejmě.|Posílám tlapku.", 5)
 
 def uroven2():
-    s = Stavba(23)
-    s.louka(24, 'J').terasy(2, 3, 11, 'R').propasti(3, horni='M').kopec(6, 20, 10, odmena='h')
-    s.vez(4, 'Z', 22).propasti(2, horni='c', ostrov=9, vrag='J').kopec(9, 26, 5).sjezd(7, 26)
-    s.terasy(4, 3, 10, 'J').dul(40).propasti(2, horni='V').most(24, 'h').kopec(4, 16, 9, jeskyne=False)
-    s.vez(3, 'Z', 20).propasti(2, horni='M').louka(26, 'R', 2, 'y')
-    s.nebe(205, 265, 5)
-    return s.hotovo("Střechy", "sunset", "Komíny ještě hřejou. Dole je ulice, tam radši ne.|Kartonové lávky dlouho nevydrží.",
-        "Milí doma,|bydlím teď na střeše.|Holubi si myslí, že je jejich.|Není. Všechno je moje.|Prádlo jsem trochu oválela.", 6)
-
-def uroven3():
     s = Stavba(22)
     s.louka(26, 'J').most(24).kopec(9, 28, 6, odmena='Z').louka(24, 'R', 2, 'y').dul(40, 'Z')
     s.terasy(2, 2, 10, 'J', -1).propasti(2, horni='c').kopec(11, 30, 9, odmena='h').vez(4, 'y')
@@ -509,7 +499,7 @@ def uroven3():
     return s.hotovo("Tmavý les", "forest", "Houby jsou větší než kočka. Trní taky.|Pod kořeny vedou chodby o dvou patrech.",
         "Milí doma,|v lese je tma a voní šišky.|Někdo tu nechal rozsvíceno.|Slyšela jsem sovu. Ona mě ne.|Do trní fakt nešlapat.", 6)
 
-def uroven4():
+def uroven3():
     s = Stavba(19)
     s.louka(26, 'R').dul(42, 'Z').propasti(2, horni='V', vrag='J').vez(4, 'y', 22).louka(24, 'J', 2, 'h')
     s.terasy(2, 3, 12, 'R').kopec(3, 18, 9, jeskyne=False).propasti(3, horni='M', ostrov=8).kopec(9, 28, 6, odmena='Z')
@@ -519,7 +509,7 @@ def uroven4():
     return s.hotovo("Noční město", "city", "Neony, déšť a rybí bar, co nezavírá.|Díry v chodníku vedou do metra.",
         "Milí doma,|město nikdy nespí. Já ano.|V metru je sucho a krabice.|Rybí bar mě vyhodil. Dvakrát.|Jdu tam potřetí.", 7)
 
-def uroven5():
+def uroven4():
     s = Stavba(24)
     s.louka(26, 'J', 2).terasy(3, 3, 11, 'R').most(24).kopec(4, 18, 10, jeskyne=False).vez(4, 'Z', 22)
     s.propasti(2, horni='c').kopec(10, 28, 7, odmena='y').louka(26, 'J', 2, 'h').terasy(1, 2, 8, None).dul(40)
@@ -529,15 +519,27 @@ def uroven5():
     return s.hotovo("Obývák", "room", "Podlaha je láva, gauč je hora.|Na kostky nešlapat, to zná každý.",
         "Milí doma,|jsem vlastně doma taky.|Vysavač mě sleduje. Já jeho.|Shodila jsem hrnek. Sám spadl.|Pod gaučem je jiný svět.", 7)
 
-def uroven6():
+def uroven5():
     s = Stavba(28)
     s.louka(26, 'J').kopec(9, 24, 5).vez(4, 'y', 22).propasti(2, horni='M').terasy(3, 3, 10, 'R').dul(42)
     s.most(26).kopec(4, 18, 9, jeskyne=False).kopec(10, 30, 6, odmena='h').propasti(3, horni='c', ostrov=8).sjezd(6, 28)
     s.terasy(3, 3, 10, 'J').kopec(8, 24, 4, odmena='Z').vez(3, 'Z', 20).propasti(2, horni='V', vrag='J')
     s.terasy(1, 2, 10, 'R').kopec(2, 16, 6, jeskyne=False).most(24, 'h').sjezd(4, 24).terasy(3, 3, 10, 'J').louka(24, 'R', 1)
     s.nebe(200, 265, 7).louka(30, None, 1)
-    return s.hotovo("Cesta ke hvězdám", "night", "Pořád dál, až tam, kde svítí krystaly.|Na konci čeká dopis.",
-        "Milí doma,|tady nahoře je ticho.|Hvězdy vypadají jako rybičky.|Počítala jsem je a usnula.|Už jen kousek a budu tam.", 8)
+    return s.hotovo("Cesta ke hvězdám", "night", "Pořád dál, až tam, kde svítí krystaly.|Zvonečky je slyšet i potmě.",
+        "Milí doma,|tady nahoře je ticho.|Hvězdy vypadají jako rybičky.|Počítala jsem je a usnula.|V dálce už voní cukroví.", 8)
+
+
+def uroven6():
+    s = Stavba(26)
+    s.louka(28, None, 1).kopec(8, 24, 5).propasti(2, horni='M', ostrov=9).terasy(2, 3, 11, 'J').dul(42)
+    s.vez(4, 'y', 22).sjezd(7, 28).kopec(10, 30, 6, odmena='h').most(26).louka(26, 'R', 2, 'y')
+    s.propasti(3, horni='c', ostrov=9, vrag='J').kopec(9, 28, 5, odmena='Z').terasy(2, 3, 11, 'R').dul(42, 'h')
+    s.sjezd(8, 28).vez(4, 'Z', 22).kopec(5, 18, 8, jeskyne=False).propasti(2, horni='V', ostrov=9).kopec(8, 24, 5, odmena='y')
+    s.most(24, 'h').terasy(3, 3, 10, 'J').sjezd(9, 28)
+    s.nebe(205, 280, 6).louka(32, None, 1)
+    return s.hotovo("Vánoce", "xmas", "Sníh křupe, cukroví voní a kapr se dívá.|Pod stromečkem je největší krabice ze všech.",
+        "Milí doma,|napadl sníh. Studí do tlapek.|Stromeček jsem neshodila. Zatím.|S kaprem jsme si jen povídali.|Čekám na vás v krabici.", 8)
 
 
 # ============================================================== zápis
