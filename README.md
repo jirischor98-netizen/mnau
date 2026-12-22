@@ -67,7 +67,7 @@ npm start          # spustit aplikaci
 npm run test:vse   # všechny místní testy najednou (pár vteřin) — před každým vydáním
 npm test           # testy aktualizačního mechanismu (27 testů, podvržená síť)
 npm run test:live  # ostrý test: opravdu stáhne hru z GitHubu a ověří ji
-npm run test:sound # změří mňouknutí (spektrum musí udělat oblouk)
+npm run test:sound # změří mňouknutí (každá nálada musí mít melodii)
 npm run icon       # překreslit ikonu z kódu
 npm run dist       # postavit .dmg lokálně do dist/
 ```
@@ -178,6 +178,7 @@ Mňouknutí je skutečná nahrávka kocoura jménem Silas — natočil **Dan Cro
 [Meow.ogg](https://commons.wikimedia.org/wiki/File:Meow.ogg) z Wikimedia Commons,
 licence [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 Nahrávka je oříznutá, normalizovaná a zabalená do `game/index.html` v base64.
+Hra z ní za běhu dělá různé nálady: mění výšku, délku a barvu zvuku.
 Sdílíš-li ji dál, platí pro ni stejná licence.
 
 Všechno ostatní — grafika, hudba i zbývající zvuky — vzniká za běhu v kódu.

@@ -17,7 +17,8 @@ const TEST = String.raw`(() => {
   // drbání v menu: hlava se líbí, břicho ji naštve
   const drbej = (x, y, s) => { drbani.drzi = true; for (let i = 0; i < s*60; i++) { mysX = x + Math.sin(i/5)*12; mysY = y; drbani.tah += 12; zkus("drbání", () => drawMenu(100 + (cas0 += 1/60))); } drbani.drzi = false; };
   let cas0 = 0; drawMenu(100); drbej(212, 255, 2); if (drbani.slast < .9) chyby.add("drbání hlavy se kočce nelíbí");
-  drbani.slast = 0; let uraz = false; for (let i = 0; i < 8 && !uraz; i++) { drbej(205, 345, .5); uraz = drbani.uraz > 0; } if (!uraz) chyby.add("drbání břicha kočku nenaštve");
+  drbani.slast = 0; let uraz = false; for (let i = 0; i < 8 && !uraz; i++) { drbej(205, 345, .5); uraz = drbani.sek > 0; } if (!uraz) chyby.add("za drbání břicha kočka nesekne");
+  for (let i = 0; i < 60; i++) zkus("seknutí", () => drawMenu(100 + (cas0 += 1/60))); if (drbani.sek || !drbani.uraz) chyby.add("po seknutí se kočka neurazí");
   Object.assign(drbani, { uraz: 0, slast: 0, nervy: 0, textT: 0, cast: [] });
   postup.odemceno = LEVELS.length-1;
   LEVELS.forEach((L, i) => {

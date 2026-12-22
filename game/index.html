@@ -155,7 +155,7 @@ const hlasitost = { hudba: 0.8, efekty: 0.9 };
 try { Object.assign(hlasitost, JSON.parse(localStorage.getItem("mnau_zvuk") || "{}")); } catch(e) {}
 
 const Snd = {
-  ctx:null, master:null, sfx:null, hudba:null, okoli:null, sum:null, muted:false, sample:null, sampleFailed:false,
+  ctx:null, master:null, sfx:null, hudba:null, okoli:null, sum:null, muted:false, sample:null, sampleFailed:false, natazene:{},
   init() {
     if (this.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -193,7 +193,7 @@ const Snd = {
     if (!this.ctx) return; const t = this.ctx.currentTime;
     this.sfx.gain.setTargetAtTime(hlasitost.efekty, t, .05); this.okoli.gain.setTargetAtTime(hlasitost.efekty*.5, t, .05); this.hudba.gain.setTargetAtTime(hlasitost.hudba*.85, t, .05);
   },
-  /** Načte nahrávku mňouknutí. Když se to nepovede, mňouká se synteticky. */
+  /** Načte nahrávku mňouknutí. Když se to nepovede, kočka prostě mlčí. */
   loadSample() {
     if (!this.ctx || this.sample || this.sampleFailed) return;
     fetch(MEOW_DATA)
@@ -262,6 +262,7 @@ const Snd = {
   win() { if (!this.hraje()) return; const t = this.ctx.currentTime, k = Music.tonina() + 12;
     [[0,0],[4,.13],[7,.26],[12,.39],[7,.56],[12,.69],[16,.86]].forEach(([n,d]) => { this.fm(this.sfx, t+d, nota(k+n), .8, 2, .9, .18, .3); this.ton(this.sfx, t+d, nota(k+n), .02, .4, "triangle", .09); });
     [0,4,7,12].forEach(n => this.ton(this.sfx, t+.86, nota(k+n), .05, 1.6, "triangle", .08)); this.sumec(this.sfx, t+.86, 1.1, "highpass", 6000, 9000, .5, .08, .02); },
+  seknuti() { if (!this.hraje()) return; const t = this.ctx.currentTime; this.sumec(this.sfx, t, .1, "bandpass", 1400, 6500, 1.1, .5); for (const d of [.05,.075,.1]) this.sumec(this.sfx, t+d, .05, "highpass", 3600, 2400, 2, .3); this.ton(this.sfx, t+.05, [[0,240],[1,90]], .002, .08, "sine", .35); },
   razitko() { if (!this.hraje()) return; const t = this.ctx.currentTime; this.ton(this.sfx, t, [[0,170],[1,70]], .002, .1, "sine", .5); this.sumec(this.sfx, t, .06, "lowpass", 1600, 400, .7, .35); },
   klik() { if (!this.hraje()) return; const t = this.ctx.currentTime; this.fm(this.sfx, t, nota(Music.tonina()+31), .16, 3, .8, .13, .2); },
   /** Krok podle toho, po čem se chodí. */
@@ -281,99 +282,55 @@ const Snd = {
     s.connect(f); f.connect(am); am.connect(e); e.connect(this.sfx); s.start(t); l.start(t); s.stop(t+d); l.stop(t+d);
   },
 
-  /* Opravdové „mňau“ — formantová syntéza.
-     Kočičí hlas = bzučivý zdroj (hlasivky) protažený rezonancemi tlamy.
-     Právě POHYB těch rezonancí dělá to charakteristické „m-ňa-au“:
-     zavřená huba (tmavé) → otevřená (jasné) → zase se zavírá (tmavne).
-     Jeden filtr na to nestačí, proto tři formanty vedle sebe.        */
-  meow(pitch, len, vol) {
-    if (!this.ctx || this.muted) return;
-    const ctx = this.ctx;
-    pitch = pitch || 1; len = len || 0.45; vol = vol || 0.26;
-
-    // --- skutečná nahrávka, pokud se načetla; rychlost přehrávání dělá výšku
-    //     i délku a drobný rozptyl zajistí, že dvě mňouknutí po sobě nezní
-    //     jako kopie
-    if (this.sample) {
-      const t0 = ctx.currentTime;
-      const src = ctx.createBufferSource(), gn = ctx.createGain();
-      src.buffer = this.sample;
-      src.playbackRate.value = pitch * rnd(0.95, 1.06);
-      const hlas = vol * 1.7;
-      gn.gain.setValueAtTime(hlas, t0);
-      src.connect(gn); gn.connect(this.vystup());
-      src.start(t0);                         // start MUSÍ být před stop, jinak výjimka
-      const trvani = this.sample.duration / src.playbackRate.value;
-      if (len < trvani) {                    // kratší mňouknutí = plynulé doznění
-        gn.gain.setValueAtTime(hlas, t0 + len * 0.6);
-        gn.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
-        src.stop(t0 + len + 0.02);
-      }
-      return;
-    }
-
-    // --- záloha: syntéza (kdyby se nahrávka nenačetla nebo ji prohlížeč neuměl)
-    const t0 = ctx.currentTime;
-    const f0 = 460 * pitch;
-
-    // --- hlasivky
-    const osc = ctx.createOscillator();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(f0 * 0.70, t0);
-    osc.frequency.linearRampToValueAtTime(f0 * 1.16, t0 + len * 0.20);
-    osc.frequency.setValueAtTime(f0 * 1.16, t0 + len * 0.40);
-    osc.frequency.linearRampToValueAtTime(f0 * 0.94, t0 + len * 0.68);
-    osc.frequency.exponentialRampToValueAtTime(f0 * 0.52, t0 + len);
-
-    // lehké chvění, ať to nezní jako siréna
-    const vib = ctx.createOscillator(), vibAmt = ctx.createGain();
-    vib.frequency.setValueAtTime(15 + Math.random() * 5, t0);
-    vibAmt.gain.setValueAtTime(f0 * 0.03, t0);
-    vib.connect(vibAmt); vibAmt.connect(osc.frequency);
-
-    // --- formanty (rezonance tlamy), každý se v čase posouvá
-    const mix = ctx.createGain();
-    const FORMANTY = [
-      { od: 430,  vrchol: 900,  konec: 620,  q: 8,  hlasitost: 1.00 },
-      { od: 900,  vrchol: 2150, konec: 950,  q: 10, hlasitost: 0.62 },
-      { od: 2600, vrchol: 3000, konec: 2400, q: 12, hlasitost: 0.22 }
-    ];
-    for (const F of FORMANTY) {
-      const bp = ctx.createBiquadFilter();
-      bp.type = "bandpass"; bp.Q.value = F.q;
-      bp.frequency.setValueAtTime(F.od * pitch, t0);
-      bp.frequency.linearRampToValueAtTime(F.vrchol * pitch, t0 + len * 0.30);
-      bp.frequency.exponentialRampToValueAtTime(F.konec * pitch, t0 + len);
-      const gn = ctx.createGain(); gn.gain.value = F.hlasitost;
-      osc.connect(bp); bp.connect(gn); gn.connect(mix);
-    }
-
-    // --- huba se otevírá a zavírá
-    const usta = ctx.createBiquadFilter();
-    usta.type = "lowpass";
-    usta.frequency.setValueAtTime(430, t0);                       // „m“ přes zavřenou tlamu
-    usta.frequency.linearRampToValueAtTime(4600, t0 + len * 0.26);
-    usta.frequency.setValueAtTime(4600, t0 + len * 0.62);
-    usta.frequency.linearRampToValueAtTime(1300, t0 + len);       // „u“ na konci
-
-    // --- obálka hlasitosti
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0.0001, t0);
-    env.gain.exponentialRampToValueAtTime(vol * 0.4, t0 + 0.035);
-    env.gain.exponentialRampToValueAtTime(vol, t0 + len * 0.30);
-    env.gain.setValueAtTime(vol, t0 + len * 0.58);
-    env.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
-
-    // pásmové filtry seberou většinu energie — bez dorovnání by kočku nebylo slyšet
-    const dorovnani = ctx.createGain();
-    dorovnani.gain.value = 5.2;
-
-    mix.connect(usta); usta.connect(env); env.connect(dorovnani);
-    dorovnani.connect(this.vystup());
-    osc.start(t0); vib.start(t0);
-    osc.stop(t0 + len + 0.05); vib.stop(t0 + len + 0.05);
+  /* Mňouknutí. Základ je jedna skutečná nahrávka, která má sama skoro rovný
+     tón. Melodii („mňá-áu“) dělá křivka výšky, otevírání a zavírání tlamy
+     filtry a délku natažení nahrávky, takže každá nálada zní jinak.         */
+  meow(nalada, sila) {
+    if (!this.sample || this.muted) return 0;
+    const verze = NALADY[nalada] || NALADY.skok, N = verze[Math.floor(Math.random()*verze.length)], c = this.ctx, t = c.currentTime;
+    const buf = this.natazene[N.delka] || (this.natazene[N.delka] = natahni(c, this.sample, .07, .62, N.delka)), ladeni = rnd(.95, 1.05);
+    const vyska = plynule(N.vyska.map(v => v*ladeni)), L = buf.duration/(vyska.reduce((a, b) => a+b)/vyska.length);
+    const src = c.createBufferSource(), tlama = c.createBiquadFilter(), hlaska = c.createBiquadFilter(), gn = c.createGain();
+    src.buffer = buf; src.playbackRate.setValueCurveAtTime(vyska, t, L);
+    tlama.type = "lowpass"; tlama.Q.value = .6; tlama.frequency.setValueCurveAtTime(plynule([1000, 5200, 7000, 4200, 1300]), t, L);
+    hlaska.type = "peaking"; hlaska.Q.value = 1.1; hlaska.gain.value = 7; hlaska.frequency.setValueCurveAtTime(plynule([700, 1500, 1900, 1300, 750]), t, L);   // m-ňa-u
+    const v = (sila || .2)*1.5; gn.gain.setValueCurveAtTime(plynule([0, .8, 1, .85, .6, 0]).map(x => x*v), t, L);
+    src.connect(tlama); tlama.connect(hlaska); hlaska.connect(gn);
+    if (N.vrk) {                                       // „mrrp“: hlas se třepe jako při vrnění
+      const tr = c.createGain(), l = c.createOscillator(), h = c.createGain(); tr.gain.value = .6; h.gain.value = .4; l.frequency.value = 27; l.connect(h); h.connect(tr.gain); gn.connect(tr); tr.connect(this.vystup()); l.start(t); l.stop(t+L);
+    } else gn.connect(this.vystup());
+    src.start(t); src.stop(t+L); return L;
   }
 };
+
+/** Nálady: křivka výšky (1 = jako v nahrávce) a kolikrát nahrávku natáhnout. */
+const NALADY = {
+  skok:      [{ delka:.9, vyska:[.98,1.24,1.3,1.12,.9] }, { delka:.8, vyska:[1.05,1.2,1.38,1.3,1.16] }, { delka:1, vyska:[1.1,1.32,1.2,1.02,.88] }],
+  dvojskok:  [{ delka:.6, vyska:[1.1,1.25,1.5,1.72], vrk:true }, { delka:.6, vyska:[1.2,1.55,1.5,1.66], vrk:true }],
+  spokojena: [{ delka:1.5, vyska:[.9,1.12,1.16,1.02,.8,.7] }, { delka:1.7, vyska:[.95,1.05,1.2,1.1,.92,.74] }],
+  uraz:      [{ delka:1, vyska:[.92,.96,.84,.7,.6] }, { delka:.8, vyska:[1,.9,.78,.62] }]
+};
+/** Z pár bodů udělá hladkou křivku pro WebAudio. */
+function plynule(b) {
+  const o = new Float32Array(64);
+  for (let i = 0; i < 64; i++) { const x = i/63*(b.length-1), k = Math.min(b.length-2, Math.floor(x)), u = x-k; o[i] = lerp(b[k], b[k+1], u*u*(3-2*u)); }
+  return o;
+}
+/** Změní délku úseku nahrávky a výšku nechá být: skládá překrývající se kousky tak, aby na sebe vlny navazovaly. */
+function natahni(c, buf, od, po, kolikrat) {
+  const sr = buf.sampleRate, x = buf.getChannelData(0).subarray(Math.floor(od*sr), Math.floor(po*sr)), W = Math.floor(sr*.036), H = W >> 1, hl = Math.floor(sr*.004);
+  const n = Math.floor(x.length*kolikrat), y = new Float32Array(n + W); let pred = 0;
+  for (let k = 0; k*H < n; k++) {
+    let z = Math.min(x.length - W - 1, Math.floor(k*H/kolikrat));
+    if (k) {                                           // najít posun, kde kousek navazuje nejlépe
+      let nej = -Infinity, kde = z; for (let q = Math.max(0, z-hl); q <= Math.min(x.length-W-1, z+hl); q += 2) { let a = 0; for (let i = 0; i < H; i += 4) a += x[q+i]*(x[pred+H+i] || 0); if (a > nej) { nej = a; kde = q; } }
+      z = kde;
+    }
+    for (let i = 0; i < W; i++) y[k*H+i] += x[z+i]*(.5 - .5*Math.cos(2*Math.PI*i/W));
+    pred = z;
+  }
+  const b = c.createBuffer(1, n, sr); b.getChannelData(0).set(y.subarray(0, n)); return b;
+}
 
 /* ============================== hudba ===================================
    Každé prostředí má vlastní skladbu: akordy, dvě melodie (A, B), bicí
@@ -1353,7 +1310,7 @@ function prolni(a, b, u) {
   return "rgb(" + k(1) + "," + k(3) + "," + k(5) + ")";
 }
 
-const KLID = { x:0, y:0, rot:0, usi:0, vicka:0, ocas:0, slape:0 };   // nikdo kočku nedrbe
+const KLID = { x:0, y:0, rot:0, usi:0, vicka:0, ocas:0, slape:0, sek:0, sekX:0, sekY:0 };   // nikdo kočku nedrbe
 function drawCat(px, py, facing, opts) {
   const o = opts || {}, V = VARIANTS[o.kabat === undefined ? variantIdx : o.kabat];
   const t = o.t || 0, run = o.run || 0, air = o.air || 0, sq = o.squash || 1;
@@ -1468,7 +1425,7 @@ function drawCat(px, py, facing, opts) {
     // přední nohy vedle sebe, náprsenka přes jejich začátek
     noha(natoc(4,8.3), -15, natoc(3.9,9.3), -Math.max(0, Math.sin(t*6))*D.slape*2.6, dalNoha, dalTl, zpredu, .5);
     if (!zpredu) tvar(chodidlo(-2.6, 5), V.tlapky);
-    noha(natoc(-4,4.2), -15, natoc(-3.9,3.7), -Math.max(0, -Math.sin(t*6))*D.slape*2.6, nb, V.tlapky, true, .42);
+    if (!D.sek) noha(natoc(-4,4.2), -15, natoc(-3.9,3.7), -Math.max(0, -Math.sin(t*6))*D.slape*2.6, nb, V.tlapky, true, .42);
     naprsenka(natoc(0,6.4), -28, natoc(6.4,5.6), 15.5);
   } else {
     // ================= STOJ, BĚH, SKOK =================
@@ -1595,6 +1552,16 @@ g.save(); g.translate(x, 0); g.scale(m, 1); g.strokeStyle = linka; g.lineWidth =
     g.strokeStyle = q; g.lineWidth = .8; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x+m*5, y-.8+k*.6, x2, y2); g.stroke();
   }
   g.restore();                                         // hlava
+  if (D.sek) {                                         // seknutí: nápřah, škrábnutí šikmo přes cíl, zpátky
+    const u = D.sek, rx0 = natoc(-4,4.2)*strana, m = D.sekX < rx0 ? -1 : 1, cesta = [[0, rx0, -3], [.34, rx0 + m*15, -34], [.42, D.sekX + m*11, D.sekY - 12], [.56, D.sekX - m*11, D.sekY + 9], [1, rx0, -3]];
+    let k = 0; while (k < cesta.length-2 && u > cesta[k+1][0]) k++;
+    const [u0, x0, y0] = cesta[k], [u1, x1, y1] = cesta[k+1], q = clamp((u-u0)/(u1-u0), 0, 1), x = lerp(x0, x1, q), y = lerp(y0, y1, q), v = 1 + .45*Math.sin(clamp(u*1.35, 0, 1)*Math.PI);   // tlapka letí i směrem k hráči
+    g.lineCap = "round";
+    for (const [c, w] of [[obrys, 6.2+OB], [V.nohy || V.srst, 6.2]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(rx0, -15); g.quadraticCurveTo((rx0+x)/2 + m*2, (y-15)/2 - 3, x, y); g.stroke(); }
+    if (u > .3 && u < .7) { g.strokeStyle = obrys; g.lineWidth = 2.4; g.beginPath(); for (const d of [-1,0,1]) { g.moveTo(x + d*3*v, y - 2*v); g.lineTo(x + d*4.4*v + m, y - 7.6*v); } g.stroke(); g.strokeStyle = "#fff"; g.lineWidth = 1.1; g.stroke(); }   // drápky
+    skvrna(obrys, x, y, 4.6*v+OB/2, 4.4*v+OB/2); skvrna(V.tlapky, x, y, 4.6*v, 4.4*v);
+    if (u > .12 && u < .66) { skvrna(V.cumak, x, y+1.3*v, 2*v, 1.5*v); for (const d of [-1,0,1]) skvrna(V.cumak, x+d*2.3*v, y-(1.9-Math.abs(d)*.7)*v, .8*v, .95*v); }
+  }
   g.restore();                                         // celá kočka
 }
 
@@ -2617,7 +2584,7 @@ function updatePohyb(dt) {
       puff(player.x, player.y, 6, "#ffffff", 90, 120);
       Snd.jump();
       // mňouknutí při odrazu — pokaždé trošku jiné, ať to nezní stejně
-      if (Math.random() < CONFIG.mnoukaniPriSkoku) Snd.meow(rnd(1.06, 1.26), rnd(0.38, 0.5), 0.17);
+      if (Math.random() < CONFIG.mnoukaniPriSkoku) Snd.meow("skok", .17);
     } else if (player.jumps === 1) {
       player.vy = -P.JUMP2; player.skokT = P.SKOK_MIN; player.jumps = 2; player.buffer = 0;
       player.squash = 0.85;
@@ -2629,7 +2596,7 @@ function updatePohyb(dt) {
       }
       Snd.jump2();
       // u dvojskoku krátké vysoké „mrň!“
-      if (Math.random() < CONFIG.mnoukaniPriSkoku*.6) Snd.meow(rnd(1.4, 1.6), 0.2, 0.13);
+      if (Math.random() < CONFIG.mnoukaniPriSkoku*.6) Snd.meow("dvojskok", .15);
     }
   }
   // Puštění mezerníku skok zkrátí — ale jen JEDNOU, v okamžiku puštění.
@@ -2821,7 +2788,7 @@ function updateCil(dt) {
       prepni(S.CLEAR);
       game.totalTime += game.time;
       Music.stop(); Snd.win();
-      setTimeout(() => Snd.meow(1.05, 0.9, 0.26), 480);   // spokojené mňouknutí v krabici
+      setTimeout(() => Snd.meow("spokojena", .25), 480);   // spokojené mňouknutí v krabici
       heartBurst(gl.x + gl.w/2, gl.y, 14);
     }
   }
@@ -3104,7 +3071,8 @@ const KOCKA_MENU = { x:196, y:380, s:3.1 };
 const drbani = { drzi:false, tah:0, slast:0, nervy:0, uraz:0, vrni:0, chlup:0, t:0, pochvala:0, text:"", textT:0, cast:[], pocet:0, ...KLID };
 const VETY = {
   libi:   ["Hm. Ujde to.", "Víc za uchem.", "Vlevo. To druhé vlevo.", "Máš zkušební dobu.", "Nepřestávej. Rozkaz."],
-  bricho: ["Břicho je past.", "Varovala jsem tě."],
+  bricho: ["Břicho je past."],
+  sek:    ["Varovala jsem tě.", "Past sklapla.", "Bylo to v nápisu.", "Příště i s druhou."],
   ocas:   ["Ocas není hračka.", "Pusť."],
   dost:   ["A dost.", "Jdeš do záznamu.", "Volám právníka.", "Teď nemám čas."],
   konec:  ["Kdo řekl přestat?", "To je všechno?", "Slabé. Dva z deseti."]
@@ -3118,40 +3086,54 @@ function drbaneMisto() {
   if (y > -27 && y < 1 && x*str < 0 && Math.abs(x) < 34) return "ocas";
   return null;
 }
+function urazSe() { drbani.uraz = 2.6; drbani.odvrat = Math.cos(menuUhel) > 0 ? 2.75 : .4; Snd.meow("uraz", .2); }
 function updateDrbani(t) {
   const d = drbani, dt = clamp(t - d.t, 0, .05); d.t = t;
-  const misto = d.drzi && d.uraz <= 0 ? drbaneMisto() : null, tah = Math.min(d.tah, 60); d.tah = 0;
+  const misto = d.drzi && d.uraz <= 0 && !d.sek ? drbaneMisto() : null, tah = Math.min(d.tah, 60); d.tah = 0;
   const libi = misto === "hlava" || misto === "zada", bylo = d.slast;
   if (libi) { d.slast = Math.min(1, d.slast + tah*.0022); d.nervy = Math.max(0, d.nervy - dt*.4); }
   else d.slast = Math.max(0, d.slast - dt*(misto ? 1.4 : .3));
   if (misto && !libi) {                                // tohle se jí nelíbí
     if (tah > 0 && d.textT <= 0) rekni(misto);
     d.nervy += tah*.0016;
-    if (d.nervy >= 1) { d.nervy = 0; d.uraz = 2.6; d.odvrat = Math.cos(menuUhel) > 0 ? 2.75 : .4; d.slast = 0; d.pocet = Math.floor(Math.random()*9); rekni("dost"); Snd.meow(.82, .24, .2); }
+    if (d.nervy >= 1) {
+      d.nervy = d.slast = 0; d.pocet = Math.floor(Math.random()*9);
+      if (misto === "bricho") { d.sek = .01; d.drzi = false; d.textT = 0; d.sekX = (mysX - KOCKA_MENU.x)/KOCKA_MENU.s; d.sekY = (mysY - KOCKA_MENU.y)/KOCKA_MENU.s; }
+      else { urazSe(); rekni("dost"); }
+    }
   } else d.nervy = Math.max(0, d.nervy - dt*.15);
   d.uraz = Math.max(0, d.uraz - dt); d.textT = Math.max(0, d.textT - dt);
+  if (d.sek) {                                         // past na břiše sklapla
+    const pred = d.sek; d.sek += dt/.62;
+    if (pred < .46 && d.sek >= .46) { Snd.seknuti(); rekni("sek"); d.cast.push({ x:KOCKA_MENU.x + d.sekX*KOCKA_MENU.s, y:KOCKA_MENU.y + d.sekY*KOCKA_MENU.s, vx:0, vy:0, z:1.5, max:1.5, skrabance:true }); }
+    if (d.sek >= 1) { d.sek = 0; urazSe(); }
+  }
   // pochvala, když je spokojená; výčitka, když se přestane
-  if (libi && d.slast > .45 && (d.pochvala -= dt) <= 0) { rekni("libi"); d.pochvala = 5; }
+  if (libi && d.slast > .45 && (d.pochvala -= dt) <= 0) { rekni("libi"); d.pochvala = 5; if (Math.random() < .4) Snd.meow("dvojskok", .09); }
   if (!d.drzi && bylo > .55 && d.slast <= .55) { rekni("konec"); d.pochvala = 0; }
   if (d.slast > .25 && (d.vrni -= dt) <= 0) { Snd.vrneni(1.5); d.vrni = 1.15; d.cast.push({ x:KOCKA_MENU.x + 88, y:296, vx:14, vy:-24, z:1.5, max:1.5, slovo:"vrr" }); }
   if (libi && tah > 3 && (d.chlup -= dt) <= 0) { d.chlup = .16; d.cast.push({ x:mysX, y:mysY, vx:rnd(-32,32), vy:rnd(-34,-8), z:1.3, max:1.3, a:rnd(0,6) }); }
-  for (const c of d.cast) { c.z -= dt; c.x += c.vx*dt; c.y += c.vy*dt; if (!c.slovo) c.vy += 34*dt; }
+  for (const c of d.cast) { c.z -= dt; c.x += c.vx*dt; c.y += c.vy*dt; if (!c.slovo && !c.skrabance) c.vy += 34*dt; }
   d.cast = d.cast.filter(c => c.z > 0);
   // postoj: hlava jde za rukou, uražená se odvrátí a sklopí uši
   const hx = 5*Math.cos(menuUhel), u = (mysX - KOCKA_MENU.x)/KOCKA_MENU.s - hx, k = 1 - Math.pow(.0008, dt), hlava = misto === "hlava";
   const cil = { x: hlava ? clamp(u*.16, -2.4, 2.4) : 0, y: hlava ? 1.3 : d.slast*.6, rot: hlava ? clamp(u*.017, -.24, .24) : misto && !libi ? Math.sin(t*22)*.03 : d.slast*Math.sin(t*1.8)*.05,
-    usi: d.uraz > 0 ? 1 : misto && !libi ? .7 : hlava ? .4 : d.slast*.25, vicka: d.uraz > 0 ? .42 : misto && !libi ? .3 : d.slast > .5 ? 1 : d.slast*1.1,
-    ocas: d.uraz > 0 || (misto && !libi) ? Math.sin(t*13)*.75 : 0, slape: clamp((d.slast-.6)*2.5, 0, 1) };
+    usi: d.uraz > 0 || d.sek ? 1 : misto && !libi ? .7 : hlava ? .4 : d.slast*.25, vicka: d.uraz > 0 ? .42 : misto && !libi ? .3 : d.slast > .5 ? 1 : d.slast*1.1,
+    ocas: d.uraz > 0 || d.sek || (misto && !libi) ? Math.sin(t*13)*.75 : 0, slape: clamp((d.slast-.6)*2.5, 0, 1) };
   for (const j in cil) { d[j] = lerp(d[j], cil[j], k); if (Math.abs(d[j]) < 1e-4) d[j] = 0; }
   // směr: za myší, při drbání drží, uražená se otočí na druhou stranu
   if (d.uraz > 0) menuUhel = lerp(menuUhel, d.odvrat, .14);
-  else if (!misto && d.slast < .2) menuUhel = lerp(menuUhel, Math.acos(clamp((mysX - KOCKA_MENU.x)/190, -1, 1)), .12);
+  else if (!misto && !d.sek && d.slast < .2) menuUhel = lerp(menuUhel, Math.acos(clamp((mysX - KOCKA_MENU.x)/190, -1, 1)), .12);
 }
 function drawDrbaniNavic() {
   const d = drbani, V = VARIANTS[variantIdx];
   for (const c of d.cast) {
     g.globalAlpha = clamp(c.z/c.max*1.4, 0, 1);
     if (c.slovo) { g.save(); g.translate(c.x + Math.sin(c.z*9)*3, c.y); g.rotate(-.12); textShadow(c.slovo, 0, 0, 17, "#fff"); g.restore(); }
+    else if (c.skrabance) {                             // tři škrábance, co rychle naběhnou a pomalu zmizí
+      const u = clamp((c.max - c.z)*14, 0, 1);
+      for (const [b, w] of [["#7a1f2c", 9], ["#fff4ea", 4.2]]) { g.strokeStyle = b; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); for (const k of [-19, 0, 19]) { g.moveTo(c.x + k + 13, c.y - 26); g.quadraticCurveTo(c.x + k + 13 - 10*u, c.y - 26 + 26*u, c.x + k + 13 - 26*u, c.y - 26 + 52*u); } g.stroke(); }
+    }
     else for (const [b, w] of [[V.obrys || "#4b2a35", 3.6], [V.srst, 2]]) { g.strokeStyle = b; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.arc(c.x, c.y, 5, c.a + c.z*2, c.a + c.z*2 + 1.5); g.stroke(); }
   }
   g.globalAlpha = clamp(d.textT*3, 0, 1);
@@ -3178,7 +3160,7 @@ function drawMenu(t) {
   updateDrbani(t);
   karton(104, 376, 184, 92, 41); paska(196, 379, 60, .02); g.fillStyle = "rgba(125,60,45,.75)"; fix("KŘEHKÉ", 150, 432, 19, "rgba(150,60,50,.75)", "center", true); fix("(neklopit)", 150, 450, 10.5, "rgba(120,60,50,.7)"); razitko(244, 432, 22, "#a8433f", .2);
   g.save(); g.translate(KOCKA_MENU.x, KOCKA_MENU.y); g.scale(KOCKA_MENU.s, KOCKA_MENU.s);
-  const sedi = drbani.drzi || drbani.slast > .05 || drbani.uraz > 0 ? 1 : clamp(Math.sin(t*.45)*4 + .5, 0, 1);
+  const sedi = drbani.drzi || drbani.sek || drbani.slast > .05 || drbani.uraz > 0 ? 1 : clamp(Math.sin(t*.45)*4 + .5, 0, 1);
   drbani.sed = lerp(drbani.sed === undefined ? sedi : drbani.sed, sedi, drbani.drzi ? .2 : 1);
   drawCat(0, 0, 1, { t, smer: Math.cos(menuUhel), blink: Math.sin(t*1.4) > 0.97, sed: drbani.sed, drbani }); g.restore();
   // jmenovka

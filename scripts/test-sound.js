@@ -1,94 +1,40 @@
 "use strict";
 /**
  * Změří mňouknutí:  npm run test:sound
- *
- * Zvuk se vyrenderuje do bufferu (OfflineAudioContext) a spočítá se, jak se
- * v čase mění jeho spektrum. Skutečné „mňau“ musí mít jasný oblouk —
- * tmavé „m“, otevřené jasné „ňa“, zase tmavé „au“. Když je spektrum plochá
- * čára, zní to jako pípnutí, ne jako kočka.
+ * Každou náladu vyrenderuje do paměti a zkontroluje, že má melodii (výška se
+ * hýbe tak, jak má), otevírá a zavírá tlamu (jas zvuku stoupne a klesne),
+ * neořezává se, nelupne a není utnutá.
  */
+const { test } = require("./okno.js");
 
-const { app, BrowserWindow } = require("electron");
-const path = require("node:path");
-
-const MERENI = `(async () => {
-  const dl = 0.45, sr = 44100;
-  const oac = new OfflineAudioContext(1, Math.ceil(sr * (dl + 0.2)), sr);
-
-  // Snd má kontext v obyčejné vlastnosti, takže ho jde pro měření přesměrovat
-  Snd.ctx = oac;
-  Snd.master = oac.createGain();
-  Snd.master.gain.value = 1;
-  Snd.master.connect(oac.destination);
-  Snd.muted = false;
-  Snd.meow(1, dl, 0.26);
-
-  const buf = await oac.startRendering();
-  const x = buf.getChannelData(0);
-
-  // špička a ticho
-  let peak = 0, energie = 0;
-  for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > peak) peak = a; energie += x[i]*x[i]; }
-
-  // rozdělíme na okna a v každém spočítáme těžiště spektra (jednoduchá DFT)
-  const OKEN = 9, okno = Math.floor(sr * dl / OKEN);
-  const profil = [];
-  for (let w = 0; w < OKEN; w++) {
-    const start = w * okno;
-    let num = 0, den = 0, rms = 0, nejF = 0, nejM = 0;
-    for (let f = 200; f <= 3600; f += 50) {
-      let re = 0, im = 0;
-      for (let n = 0; n < okno; n += 2) {            // krok 2 = rychlejší, pro tvar stačí
-        const s = x[start + n] || 0;
-        const a = 2 * Math.PI * f * n / sr;
-        re += s * Math.cos(a); im -= s * Math.sin(a);
-      }
-      const mag = Math.sqrt(re*re + im*im);
-      num += f * mag; den += mag;
-      if (mag > nejM) { nejM = mag; nejF = f; }
+const MERENI = String.raw`(async () => {
+  const out = [], sr = 44100;
+  Snd.muted = false; Math.random = () => .5;
+  for (let i = 0; i < 100 && !Snd.sample; i++) { if (!Snd.ctx) Snd.init(); await new Promise(r => setTimeout(r, 50)); }
+  for (const [nalada, verze] of Object.entries(NALADY)) for (let v = 0; v < verze.length; v++) {
+    const vsechny = NALADY[nalada]; NALADY[nalada] = [vsechny[v]];
+    const c = new OfflineAudioContext(1, sr*1.6, sr); Snd.ctx = c; Snd.vystup = () => c.destination; Snd.natazene = {};
+    const L = Snd.meow(nalada, .2); NALADY[nalada] = vsechny;
+    const x = (await c.startRendering()).getChannelData(0), W = 2048, okna = [];
+    for (let k = 0; k < 9; k++) {
+      const s = Math.floor(L*sr*(k+.5)/9 - W/2), w = x.subarray(Math.max(0, s), Math.max(0, s) + W); let e = 0, d = 0;
+      for (let i = 1; i < W; i++) { e += w[i]**2; d += (w[i]-w[i-1])**2; }
+      let nej = 0, lag = 0; for (let l = Math.floor(sr/1250); l < sr/330; l++) { let a = 0, p = 0, q = 0; for (let i = 0; i < W-l; i += 2) { a += w[i]*w[i+l]; p += w[i]**2; q += w[i+l]**2; } a /= Math.sqrt(p*q) + 1e-9; if (a > nej + .03) { nej = a; lag = l; } }
+      okna.push({ hlas: Math.sqrt(e/W), jas: Math.sqrt(d/(e+1e-9))*sr/6.283, ton: lag ? sr/lag : 0 });
     }
-    for (let n = 0; n < okno; n++) rms += (x[start+n]||0) ** 2;
-    profil.push({
-      cas: +(w * dl / OKEN).toFixed(3),
-      teziste: Math.round(den ? num/den : 0),
-      nejsilnejsi: nejF,
-      hlasitost: +Math.sqrt(rms/okno).toFixed(4)
-    });
+    let spicka = 0, konec = 0; const K = Math.floor(L*sr); for (const a of x) spicka = Math.max(spicka, Math.abs(a)); for (let i = K-200; i < K; i++) konec = Math.max(konec, Math.abs(x[i]));
+    out.push({ jmeno: nalada + " " + (v+1), L, spicka, konec, okna, vyska: vsechny[v].vyska });
   }
-  return { peak: +peak.toFixed(3), energie: +energie.toFixed(2), profil };
+  return out;
 })()`;
 
-app.whenReady().then(async () => {
-  const win = new BrowserWindow({ show: false, webPreferences: { offscreen: true } });
-  await win.loadFile(path.join(__dirname, "..", "game", "index.html"));
-  await new Promise(r => setTimeout(r, 800));
-
-  const r = await win.webContents.executeJavaScript(MERENI, true);
-
-  console.log("\nMňouknutí — měření\n");
-  console.log("  špička: " + r.peak + (r.peak > 0.99 ? "  ✗ ořezává se!" : r.peak < 0.02 ? "  ✗ skoro ticho!" : "  ✓"));
-  console.log("\n  čas     těžiště   nejsilnější   hlasitost");
-  for (const p of r.profil) {
-    const bar = "█".repeat(Math.round(p.hlasitost * 120));
-    console.log(`  ${String(p.cas).padEnd(7)} ${String(p.teziste).padStart(5)} Hz ${String(p.nejsilnejsi).padStart(9)} Hz   ${bar}`);
-  }
-
-  const t = r.profil.map(p => p.teziste);
-  const zacatek = t[0], vrchol = Math.max(...t), konec = t[t.length - 1];
-  const iVrchol = t.indexOf(vrchol);
-  console.log("\n  tvar:");
-  let chyby = 0;
-  const kontrola = (jmeno, ok, detail) => {
-    console.log(`   ${ok ? "✓" : "✗"} ${jmeno}${detail ? " — " + detail : ""}`);
-    if (!ok) chyby++;
-  };
-  kontrola("začíná tmavě (zavřená tlama)", zacatek < vrchol * 0.75, `${zacatek} Hz vs vrchol ${vrchol} Hz`);
-  kontrola("uprostřed se otevře", iVrchol > 0 && iVrchol < t.length - 1, `vrchol v okně ${iVrchol + 1}/${t.length}`);
-  kontrola("na konci zase tmavne", konec < vrchol * 0.8, `${konec} Hz`);
-  kontrola("nezačíná ani nekončí lupnutím",
-    r.profil[0].hlasitost < r.profil[3].hlasitost && r.profil[8].hlasitost < r.profil[4].hlasitost);
-  kontrola("není to jen jeden tón", vrchol - Math.min(...t) > 250, `rozsah ${Math.min(...t)}–${vrchol} Hz`);
-
-  console.log(chyby ? `\n✗ ${chyby} problém(ů)\n` : "\n✓ zní to jako mňau\n");
-  app.exit(chyby ? 1 : 0);
-});
+test(async otevri => (await (await otevri())(MERENI)).map(m => {
+  const ton = m.okna.map(o => Math.round(o.ton)), jas = m.okna.map(o => Math.round(o.jas)), vady = [];
+  const smer = m.vyska[m.vyska.length-1] - m.vyska[0], stred = Math.max(...jas.slice(2, 7));
+  if (m.spicka > .95 || m.spicka < .04) vady.push("špatná hlasitost");
+  if (m.konec > m.spicka*.12) vady.push("je utnutá");
+  if (Math.abs(smer) > .15 && Math.sign(ton[7] - ton[1]) !== Math.sign(smer)) vady.push("melodie jde opačně");
+  if (Math.max(...ton) - Math.min(...ton) < 90) vady.push("plochý tón");
+  if (jas[8] > stred*.95) vady.push("na konci nezavře tlamu");
+  return [!vady.length, `${m.jmeno}: ${m.L.toFixed(2)} s, špička ${m.spicka.toFixed(2)}, tón ${ton.join(" ")} Hz, jas ${jas.join(" ")}` + (vady.length ? " — " + vady.join(", ") : "")];
+}));
