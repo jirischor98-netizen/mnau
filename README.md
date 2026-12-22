@@ -40,9 +40,11 @@ V hlavním menu je tlačítko **Zkontrolovat aktualizace** a čísla verzí.
 ## O co ve hře jde
 
 Kočička sbírá **rybičky** 🐟, **klubíčka** 🧶 (za 5) a **srdíčka** ♥, vyhýbá se
-robotickým vysavačům, včelkám a trnitým keřům — a na konci každé úrovně hledá
+robotickým vysavačům, žabákům, včelkám a trní — a na konci každé úrovně hledá
 **krabici** 📦, protože co jiného by kočka hledala.
 
+- **Zvonečky** jsou v každé úrovni tři a jsou dobře schované.
+- **Kartonové lávky** se pod kočkou po chvilce propadnou, **rohožka se šantou** ji vystřelí dopředu.
 - **Polštářky** jsou checkpointy.
 - Na nepřátele se dá **skočit shora**.
 - Když dojdou srdíčka, hra pokračuje od posledního polštářku. Prohrát nejde.
@@ -50,8 +52,8 @@ robotickým vysavačům, včelkám a trnitým keřům — a na konci každé úr
 Kdo drží směr, rozběhne se. Za úroveň jsou až tři tlapky: za krabici, za dost
 rybiček a za průchod bez zásahu. Postup se ukládá a úrovně jde vybírat v menu.
 
-5 úrovní: zahrada → střechy při západu slunce → tmavý les → obývák → noční cesta
-ke hvězdám.
+6 úrovní: zahrada → střechy při západu slunce → tmavý les → noční město → obývák
+→ cesta ke hvězdám. Každá má podzemí, povrch a cestu vrchem.
 
 ---
 
@@ -155,7 +157,7 @@ na konci a jak často kočka při skoku mňouká.
 Úrovně se skládají ve `scripts/levels.py` a `npm run levels` je zapíše do hry.
 Přímo v `game/index.html` je neupravuj, další spuštění by je přepsalo.
 Skript zkontroluje, že jde ke každé rybičce dojít a že pružina nemíří do stropu.
-`npm run test:urovne` pak nechá bota projít všech pět.
+`npm run test:urovne` pak nechá bota projít všech šest.
 
 ### Snímky obrazovky
 
